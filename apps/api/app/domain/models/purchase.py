@@ -74,6 +74,19 @@ class Purchase:
             return False
         return self.status.occupies_slot
 
+    def shows_in_history_at(self, now: datetime) -> bool:
+        """Si la compra aparece en "Mis contactos".
+
+        Las mismas compras que ocupan plaza: la pagada, el pago en curso (reserva
+        vigente) y la reembolsada, que se muestra sin contacto como constancia de
+        que el dato se cedio (4.6). Las reservas caducadas y los pagos fallidos no
+        dan ningun contacto y repetian el lead junto a la compra pagada.
+
+        `uq_lead_purchases_active` solo admite una de estas por lead y
+        profesional, asi que el historial no repite leads.
+        """
+        return self.occupies_slot_at(now)
+
     # ----------------------------- Transiciones --------------------------
 
     def attach_checkout_session(self, session_id: str) -> None:

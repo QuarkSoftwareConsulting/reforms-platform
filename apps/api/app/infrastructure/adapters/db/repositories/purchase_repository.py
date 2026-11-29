@@ -108,6 +108,24 @@ class SqlAlchemyPurchaseRepository(PurchaseRepositoryPort):
         rows = (await self._session.execute(stmt)).scalars().all()
         return [purchase_to_domain(row) for row in rows]
 
+    async def list_history_for_professional(
+        self, professional_id: UUID, *, now: datetime, limit: int = 50, offset: int = 0
+    ) -> list[Purchase]:
+        # Mismo criterio que `Purchase.shows_in_history_at`: lo que ocupa plaza. El
+        # TTL se mira aqui porque el webhook o el job pueden no haber pasado aun la
+        # reserva a EXPIRED. No hace falta deduplicar: `uq_lead_purchases_active`
+        # ya impide dos compras `reserved`/`paid`/`refunded` del mismo lead.
+        stmt = (
+            select(LeadPurchaseRow)
+            .where(LeadPurchaseRow.professional_id == professional_id)
+            .where(self._occupying_slot_clause(now))
+            .order_by(LeadPurchaseRow.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = (await self._session.execute(stmt)).scalars().all()
+        return [purchase_to_domain(row) for row in rows]
+
     async def list_expired_reservations(self, *, now: datetime, limit: int = 100) -> list[Purchase]:
         stmt = (
             select(LeadPurchaseRow)
