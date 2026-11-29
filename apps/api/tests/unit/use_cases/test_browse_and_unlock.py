@@ -11,7 +11,7 @@ from app.domain.exceptions import (
     ProfessionalProfileIncompleteError,
     ValidationError,
 )
-from app.domain.models import Category, Professional
+from app.domain.models import Category, Professional, PurchaseStatus
 from app.domain.value_objects import Coordinates, PostalCode
 from tests.conftest import World
 from tests.factories import BARCELONA, MADRID, NOW, make_lead, make_lead_location
@@ -356,6 +356,23 @@ class TestPurchaseHistory:
         await world.release_reservations.execute()
 
         assert await world.my_purchases.execute(professional_id=madrid_carpenter.id) == []
+
+    async def test_refunded_purchase_stays_listed_without_contact(
+        self, world: World, carpentry: Category, madrid_carpenter: Professional
+    ) -> None:
+        """El dato ya se cedio (4.6): el reembolso queda como constancia, sin contacto."""
+        lead = add_lead(world, carpentry)
+        bought = await world.start_purchase.execute(
+            lead_id=lead.id, professional_id=madrid_carpenter.id
+        )
+        await self._send(world, PaymentEventType.CHECKOUT_COMPLETED, bought.purchase_id, "evt_ok")
+        await self._send(world, PaymentEventType.REFUNDED, bought.purchase_id, "evt_refund")
+
+        history = await world.my_purchases.execute(professional_id=madrid_carpenter.id)
+
+        assert [entry.purchase.id for entry in history] == [bought.purchase_id]
+        assert history[0].purchase.status is PurchaseStatus.REFUNDED
+        assert history[0].contact is None
 
     async def test_live_reservation_stays_visible_until_its_ttl(
         self, world: World, carpentry: Category, madrid_carpenter: Professional

@@ -296,7 +296,7 @@ class TestSlotCounting:
 
 
 class TestPurchaseHistory:
-    async def test_lists_only_paid_and_live_reservations_once_per_lead(
+    async def test_lists_purchases_occupying_a_slot_once_per_lead(
         self, session: AsyncSession, carpentry: Category, madrid_carpenter: Professional
     ) -> None:
         """«Mis contactos» no repite el lead con los intentos caducados o fallidos."""
@@ -339,12 +339,15 @@ class TestPurchaseHistory:
                 reserved_until=now + timedelta(minutes=25),
             )
         )
-        await purchases.add(build(refunded.id, PurchaseStatus.REFUNDED, 120, paid_at=now))
+        refunded_purchase = await purchases.add(
+            build(refunded.id, PurchaseStatus.REFUNDED, 120, paid_at=now)
+        )
         await session.commit()
 
         history = await purchases.list_history_for_professional(madrid_carpenter.id, now=now)
 
-        assert [p.id for p in history] == [live.id, paid.id]
+        # El reembolso se muestra (sin contacto) como constancia de la cesion.
+        assert [p.id for p in history] == [live.id, paid.id, refunded_purchase.id]
         # Paginar sobre el historial filtrado, no sobre todas las filas.
         page = await purchases.list_history_for_professional(
             madrid_carpenter.id, now=now, limit=1, offset=1

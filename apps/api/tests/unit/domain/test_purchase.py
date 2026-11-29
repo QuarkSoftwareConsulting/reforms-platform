@@ -28,10 +28,10 @@ def test_expired_reservation_frees_the_slot() -> None:
         (PurchaseStatus.RESERVED, NOW - timedelta(minutes=1), False),
         (PurchaseStatus.EXPIRED, None, False),
         (PurchaseStatus.FAILED, None, False),
-        (PurchaseStatus.REFUNDED, None, False),
+        (PurchaseStatus.REFUNDED, None, True),
     ],
 )
-def test_history_shows_only_paid_and_live_reservations(
+def test_history_shows_purchases_that_occupy_a_slot(
     status: PurchaseStatus, reserved_until: object, shown: bool
 ) -> None:
     purchase = make_purchase(status=status, reserved_until=reserved_until)

@@ -26,8 +26,8 @@ class ListMyPurchases:
     async def execute(
         self, *, professional_id: UUID, limit: int = 50, offset: int = 0
     ) -> list[PurchasedContact]:
-        # Solo compras pagadas y pagos en curso, una por lead: los checkouts
-        # abandonados o fallidos no desbloquean nada y repetian el lead.
+        # Una entrada por lead: pagadas, reembolsadas y pagos en curso. Los
+        # checkouts abandonados o fallidos no desbloquean nada y repetian el lead.
         rows = await self.purchases.list_history_for_professional(
             professional_id,
             now=self.clock.now(),

@@ -216,8 +216,9 @@ class PurchaseRepositoryPort(ABC):
     ) -> list[Purchase]:
         """Historial "Mis contactos": solo las compras que `shows_in_history_at(now)`.
 
-        Deja fuera reservas caducadas, pagos fallidos y reembolsos, que repetian el
-        lead junto a su compra pagada. Mas recientes primero.
+        Las compras que ocupan plaza: pagadas, reembolsadas y reservas vigentes.
+        Deja fuera reservas caducadas y pagos fallidos, que repetian el lead junto
+        a su compra pagada. Mas recientes primero.
         """
 
     @abstractmethod
