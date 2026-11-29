@@ -427,6 +427,8 @@
     "registerSubtitle": "Sign up free. You only pay for the contacts you buy.",
     "emailLabel": "Email",
     "passwordLabel": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "passwordHint": "At least 6 characters.",
     "submitLogin": "Log in",
     "submitRegister": "Create account",
