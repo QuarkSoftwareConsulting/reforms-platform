@@ -352,7 +352,8 @@ Pendiente:
    pagado.
 4. **Texto de la landing** que sustituye "Sin cuota mensual ni permanencia" (ya retirado;
    el texto nuevo es una propuesta).
-5. **Proveedores** de SMS (ya hay puerto y adaptador de desarrollo), WhatsApp y email.
+5. **Proveedores** de WhatsApp y email. El SMS de verificación ya va con Twilio Verify;
+   los avisos por SMS/WhatsApp (Fase 5) usarán previsiblemente Twilio Messaging.
 6. **Disputa de una compra de contacto:** ¿devuelve saldo, queda como deuda o la resuelve
    el admin a mano? (La de la recarga ya está decidida, ver Fase 1.)
 7. **Confirmar las interpretaciones de la Fase 3** (anidación de servicios, opciones de
