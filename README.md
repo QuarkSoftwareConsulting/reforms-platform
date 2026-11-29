@@ -24,14 +24,14 @@ Documentos de producto en [`docs/`](./docs).
 
 ## Arquitectura
 
-| Capa | Tecnología | Por qué |
-|---|---|---|
-| Frontend | Next.js 15 (App Router) + TypeScript | SSR/SSG para el SEO local, i18n ES/EN por segmento de URL |
-| Backend | FastAPI + arquitectura hexagonal | Dominio aislado de framework, ORM y pasarelas |
-| Base de datos | PostgreSQL 16 + **PostGIS** | Filtrado por radio real en km con índices GIST |
-| Autenticación | **Firebase Auth** | El backend verifica ID tokens con `firebase-admin` detrás de un puerto |
-| Pagos | **Stripe Checkout** | SCA/3D Secure nativo y multidivisa |
-| Almacenamiento | S3/MinIO en local; GCS nativo privado en Cloud Run | Subida directa del navegador con URL firmada |
+| Capa           | Tecnología                                         | Por qué                                                                |
+| -------------- | -------------------------------------------------- | ---------------------------------------------------------------------- |
+| Frontend       | Next.js 15 (App Router) + TypeScript               | SSR/SSG para el SEO local, i18n ES/EN por segmento de URL              |
+| Backend        | FastAPI + arquitectura hexagonal                   | Dominio aislado de framework, ORM y pasarelas                          |
+| Base de datos  | PostgreSQL 16 + **PostGIS**                        | Filtrado por radio real en km con índices GIST                         |
+| Autenticación  | **Firebase Auth**                                  | El backend verifica ID tokens con `firebase-admin` detrás de un puerto |
+| Pagos          | **Stripe Checkout**                                | SCA/3D Secure nativo y multidivisa                                     |
+| Almacenamiento | S3/MinIO en local; GCS nativo privado en Cloud Run | Subida directa del navegador con URL firmada                           |
 
 ```
 apps/
@@ -43,7 +43,7 @@ docs/             PRD y documento de arquitectura
 
 El **dominio** (`apps/api/app/domain/`) no importa nada externo: ni SQLAlchemy, ni FastAPI,
 ni Stripe. Los casos de uso hablan solo con puertos (`app/application/ports/`), y el
-*composition root* (`app/infrastructure/api/dependencies.py`) es el único sitio donde se
+_composition root_ (`app/infrastructure/api/dependencies.py`) es el único sitio donde se
 elige la implementación concreta de cada uno.
 
 ---
@@ -223,13 +223,13 @@ legalmente (Verifactu) está pendiente de la gestoría: `docs/preguntas-cliente.
 Interruptores por entorno para mostrar u ocultar partes del frontend. **No tienen
 interfaz**: se crean y se cambian directamente en la tabla `feature_flags`.
 
-| Columna | Qué es |
-| --- | --- |
-| `name` | Clave que usa el frontend: minúsculas, dígitos, `-`, `_` y `.` (`new-checkout`, `admin.reports`) |
-| `version` | Versión de la app en que se introdujo; sirve para saber cuándo retirarla |
-| `description` | Opcional, para quien edita la tabla (no sale en el API) |
-| `environment` | `dev` o `prod` |
-| `enabled` | Si está activa |
+| Columna       | Qué es                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `name`        | Clave que usa el frontend: minúsculas, dígitos, `-`, `_` y `.` (`new-checkout`, `admin.reports`) |
+| `version`     | Versión de la app en que se introdujo; sirve para saber cuándo retirarla                         |
+| `description` | Opcional, para quien edita la tabla (no sale en el API)                                          |
+| `environment` | `dev` o `prod`                                                                                   |
+| `enabled`     | Si está activa                                                                                   |
 
 El despliegue con `ENVIRONMENT=production` lee las de `prod`; cualquier otro (local, dev,
 staging), las de `dev`. Una flag que no existe cuenta como **apagada**, así que lo nuevo
@@ -255,9 +255,11 @@ apagadas. En el frontend:
 ```tsx
 const showReports = useFeatureFlag("admin.reports"); // hooks/useFeatureFlag
 
-<Feature name="new-checkout" fallback={<OldCheckout />}>   {/* components/features/Feature */}
+<Feature name="new-checkout" fallback={<OldCheckout />}>
+  {" "}
+  {/* components/features/Feature */}
   <NewCheckout />
-</Feature>
+</Feature>;
 ```
 
 Una flag **oculta**, no protege: lo que esté detrás debe seguir comprobado en el backend.
@@ -285,7 +287,7 @@ está levantada se **omiten** con un mensaje indicando el comando para arrancarl
 
 **La reserva de plaza precede al pago.** `POST /leads/{id}/purchase` bloquea la fila del
 lead (`SELECT … FOR UPDATE`), cuenta las plazas vivas y crea la compra en estado
-`reserved` con un TTL de 30 min *antes* de pedir la sesión de checkout. Si el cap se
+`reserved` con un TTL de 30 min _antes_ de pedir la sesión de checkout. Si el cap se
 validara solo al confirmar el pago, N profesionales podrían pagar a la vez por un lead de
 5 plazas y habría que reembolsar a los que sobran. El TTL evita que un checkout abandonado
 bloquee el lead para siempre; lo limpian el evento `checkout.session.expired` y el job
@@ -297,7 +299,7 @@ hace de cerrojo de idempotencia (clave primaria + `ON CONFLICT DO NOTHING`), as�
 reenviar un evento no incrementa el contador dos veces.
 
 **La PII del cliente vive en un tipo aparte.** `Lead.public_view()` devuelve un
-`LeadPublicView` que *no tiene campos* para el nombre completo, el teléfono ni el email, y
+`LeadPublicView` que _no tiene campos_ para el nombre completo, el teléfono ni el email, y
 los schemas del explorador solo aceptan ese tipo. Antes de pagar se ven el nombre de pila y
 el CP, solo si el consentimiento del cliente lo cubre. Filtrar datos de contacto por descuido requeriría
 cambiar el tipo, no solo olvidar un `del`.
@@ -332,7 +334,7 @@ política, IP y user-agent tomados del servidor (nunca del cuerpo de la petició
 dominio rechaza construir un lead orgánico sin él.
 
 **El precio es una decisión por contacto, no una propiedad del oficio.** Cada categoría
-tiene un precio *sugerido* (`categories.suggested_lead_price_cents`), y el admin puede
+tiene un precio _sugerido_ (`categories.suggested_lead_price_cents`), y el admin puede
 fijar otro para un lead concreto (`leads.price_override_cents`) desde
 `PUT /api/v1/admin/leads/{id}/price`. Quién gana lo resuelve un solo método del dominio,
 `Lead.sale_price(suggested=...)`, y el importe se congela dentro del bloqueo de fila de la
