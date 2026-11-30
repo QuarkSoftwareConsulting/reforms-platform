@@ -60,6 +60,30 @@ export function AdminDashboard() {
     });
   const moneyTick = (currency: string) => (cents: number) =>
     formatMoney(moneyOf(cents, currency), locale);
+  // Totales del periodo elegido, sumados en cliente. El dinero se suma por divisa y se
+  // muestra cada una por separado: nunca se mezclan.
+  const periodTotal = (total: string) =>
+    t("dashboard.periodTotal", { total, days: dashboard.days });
+  const countTotal = (pick: (point: DailyMetrics) => number) =>
+    periodTotal(String(points.reduce((sum, point) => sum + pick(point), 0)));
+  const moneyTotal = (
+    key: "revenue_by_currency" | "topup_revenue_by_currency",
+    fallbackCurrency: string,
+  ) => {
+    const sums = new Map<string, number>();
+    for (const point of points) {
+      for (const [currency, amount] of Object.entries(point[key])) {
+        sums.set(currency, (sums.get(currency) ?? 0) + amount.amount_cents);
+      }
+    }
+    if (sums.size === 0) sums.set(fallbackCurrency, 0);
+    return periodTotal(
+      [...sums.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([currency, cents]) => formatMoney(moneyOf(cents, currency), locale))
+        .join(" · "),
+    );
+  };
   const tableColumns: [string, string] = [t("dashboard.day"), t("dashboard.value")];
 
   return (
@@ -134,6 +158,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.leadsChart")}
               data={count((point) => point.leads_created)}
+              summary={countTotal((point) => point.leads_created)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
             />
@@ -142,6 +167,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.purchasesChart")}
               data={count((point) => point.paid_purchases)}
+              summary={countTotal((point) => point.paid_purchases)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
             />
@@ -150,6 +176,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.revenueChart", { currency: revenueCurrency })}
               data={money("revenue_by_currency", revenueCurrency)}
+              summary={moneyTotal("revenue_by_currency", revenueCurrency)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
               formatTick={moneyTick(revenueCurrency)}
@@ -159,6 +186,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.topupsChart", { currency: topupCurrency })}
               data={money("topup_revenue_by_currency", topupCurrency)}
+              summary={moneyTotal("topup_revenue_by_currency", topupCurrency)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
               formatTick={moneyTick(topupCurrency)}

@@ -566,6 +566,7 @@
       "purchasesChart": "Contacts sold per day",
       "revenueChart": "Contact revenue per day ({currency})",
       "topupsChart": "Top-ups collected per day ({currency})",
+      "periodTotal": "Total · {total} in the last {days} days",
       "showTable": "Show the data as a table",
       "day": "Day",
       "value": "Value",
