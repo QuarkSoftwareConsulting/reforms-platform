@@ -6,8 +6,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Card, Skeleton } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/ChipGroup";
 import { ColumnChart, type ColumnDatum } from "@/components/ui/ColumnChart";
-import { formatMoney } from "@/helpers/currency";
-import { formatDay } from "@/helpers/date";
+import { formatCount, formatMoney } from "@/helpers/currency";
+import { formatDay, inclusiveDays } from "@/helpers/date";
 import { RANGE_PRESETS, useAdminDashboard, type RangePreset } from "@/hooks/useAdminDashboard";
 import type { AppLocale } from "@/i18n/routing";
 import type { DailyMetrics, Money } from "@/types/api";
@@ -60,6 +60,32 @@ export function AdminDashboard() {
     });
   const moneyTick = (currency: string) => (cents: number) =>
     formatMoney(moneyOf(cents, currency), locale);
+  // Totales del periodo, sumados en cliente. El dinero se suma por divisa y se muestra
+  // cada una por separado: nunca se mezclan. Los dias del rotulo salen de la serie que
+  // se suma, no del chip: al pulsar otro periodo (o si la peticion falla) el chip cambia
+  // antes que los datos, y el rotulo diria un periodo que la cifra no es.
+  const periodDays = series ? inclusiveDays(series.start, series.end) : dashboard.days;
+  const periodTotal = (total: string) => t("dashboard.periodTotal", { total, days: periodDays });
+  const countTotal = (pick: (point: DailyMetrics) => number) =>
+    periodTotal(formatCount(points.reduce((sum, point) => sum + pick(point), 0), locale));
+  const moneyTotal = (
+    key: "revenue_by_currency" | "topup_revenue_by_currency",
+    fallbackCurrency: string,
+  ) => {
+    const sums = new Map<string, number>();
+    for (const point of points) {
+      for (const [currency, amount] of Object.entries(point[key])) {
+        sums.set(currency, (sums.get(currency) ?? 0) + amount.amount_cents);
+      }
+    }
+    if (sums.size === 0) sums.set(fallbackCurrency, 0);
+    return periodTotal(
+      [...sums.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([currency, cents]) => formatMoney(moneyOf(cents, currency), locale))
+        .join(" · "),
+    );
+  };
   const tableColumns: [string, string] = [t("dashboard.day"), t("dashboard.value")];
 
   return (
@@ -134,6 +160,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.leadsChart")}
               data={count((point) => point.leads_created)}
+              summary={countTotal((point) => point.leads_created)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
             />
@@ -142,6 +169,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.purchasesChart")}
               data={count((point) => point.paid_purchases)}
+              summary={countTotal((point) => point.paid_purchases)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
             />
@@ -150,6 +178,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.revenueChart", { currency: revenueCurrency })}
               data={money("revenue_by_currency", revenueCurrency)}
+              summary={moneyTotal("revenue_by_currency", revenueCurrency)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
               formatTick={moneyTick(revenueCurrency)}
@@ -159,6 +188,7 @@ export function AdminDashboard() {
             <ColumnChart
               title={t("dashboard.topupsChart", { currency: topupCurrency })}
               data={money("topup_revenue_by_currency", topupCurrency)}
+              summary={moneyTotal("topup_revenue_by_currency", topupCurrency)}
               tableLabel={t("dashboard.showTable")}
               columns={tableColumns}
               formatTick={moneyTick(topupCurrency)}

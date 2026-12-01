@@ -566,6 +566,7 @@
       "purchasesChart": "Contactos vendidos por día",
       "revenueChart": "Ingresos por contactos por día ({currency})",
       "topupsChart": "Recargas cobradas por día ({currency})",
+      "periodTotal": "Total · {total} en los últimos {days} días",
       "showTable": "Ver los datos en una tabla",
       "day": "Día",
       "value": "Valor",
