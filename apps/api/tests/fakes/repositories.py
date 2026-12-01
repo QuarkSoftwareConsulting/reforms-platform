@@ -27,6 +27,7 @@ from app.application.ports import (
     LeadRepositoryPort,
     LeadSearchFilters,
     LeadSearchRow,
+    OpenLeadPrice,
     PaidPurchaseMetrics,
     PostalCodeInfo,
     PostalCodeRepositoryPort,
@@ -266,6 +267,18 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             start=start,
             end=end,
             tz=tz,
+        )
+
+    async def open_prices(self) -> list[OpenLeadPrice]:
+        await _round_trip()
+        return list(
+            {
+                (lead.category_id, lead.price_override): OpenLeadPrice(
+                    category_id=lead.category_id, price_override=lead.price_override
+                )
+                for lead in self.items.values()
+                if lead.is_open
+            }.values()
         )
 
     async def dashboard_counts(self) -> LeadDashboardCounts:

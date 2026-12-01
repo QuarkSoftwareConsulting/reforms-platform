@@ -16,9 +16,11 @@ from app.application.ports import (
     LeadRepositoryPort,
     LeadSearchFilters,
     LeadSearchRow,
+    OpenLeadPrice,
 )
 from app.domain.exceptions import LeadNotFoundError
 from app.domain.models import EXPLORER_STATUSES, Lead, LeadSource, LeadStatus, PurchaseStatus
+from app.domain.value_objects import Money
 from app.infrastructure.adapters.db.aggregates import daily_counts
 from app.infrastructure.adapters.db.mappers import apply_lead, lead_to_domain, to_geography
 from app.infrastructure.adapters.db.models import (
@@ -236,6 +238,29 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
 
     async def daily_created(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         return await daily_counts(self._session, at=LeadRow.created_at, start=start, end=end, tz=tz)
+
+    async def open_prices(self) -> list[OpenLeadPrice]:
+        stmt = (
+            select(
+                LeadRow.category_id,
+                LeadRow.price_override_cents,
+                LeadRow.price_override_currency,
+            )
+            .where(
+                LeadRow.status == LeadStatus.PUBLISHED,
+                LeadRow.purchases_count < LeadRow.max_purchases,
+            )
+            .distinct()
+        )
+        return [
+            OpenLeadPrice(
+                category_id=category_id,
+                price_override=(
+                    Money(cents, currency) if cents is not None and currency is not None else None
+                ),
+            )
+            for category_id, cents, currency in (await self._session.execute(stmt)).all()
+        ]
 
     async def dashboard_counts(self) -> LeadDashboardCounts:
         stmt = select(

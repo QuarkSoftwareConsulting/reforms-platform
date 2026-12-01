@@ -9,9 +9,12 @@
 export const CATALOG_TAG = "catalog";
 export const PRICING_TAG = "pricing";
 
-export type CacheTag = typeof CATALOG_TAG | typeof PRICING_TAG;
+/** Precio al que se vende cada solicitud (el "desde X" de la portada). */
+export const LEAD_PRICE_TAG = "lead-price";
 
-export const CACHE_TAGS: readonly CacheTag[] = [CATALOG_TAG, PRICING_TAG];
+export type CacheTag = typeof CATALOG_TAG | typeof PRICING_TAG | typeof LEAD_PRICE_TAG;
+
+export const CACHE_TAGS: readonly CacheTag[] = [CATALOG_TAG, PRICING_TAG, LEAD_PRICE_TAG];
 
 /** Respaldo: aunque nadie invalide, la pagina no queda mas de un dia desfasada. */
 export const DAILY_REVALIDATE_SECONDS = 24 * 60 * 60;

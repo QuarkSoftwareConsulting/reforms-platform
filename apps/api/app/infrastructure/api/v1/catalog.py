@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from app.infrastructure.api import serializers
 from app.infrastructure.api.dependencies import ContainerDep, LocaleDep
 from app.infrastructure.api.schemas.billing import PublicSubscriptionPriceOut
-from app.infrastructure.api.schemas.leads import CatalogCategoryOut
+from app.infrastructure.api.schemas.leads import CatalogCategoryOut, PublicLowestLeadPriceOut
 
 router = APIRouter(tags=["catalog"])
 
@@ -34,6 +34,18 @@ async def public_subscription_price(container: ContainerDep) -> PublicSubscripti
     current = await container.pricing.current()
     return PublicSubscriptionPriceOut(
         amount=serializers.money_out(current.amount) if current is not None else None
+    )
+
+
+@router.get(
+    "/lowest-lead-price",
+    response_model=PublicLowestLeadPriceOut,
+    summary="Precio mas bajo de una solicitud abierta, para el 'desde X' de la landing",
+)
+async def public_lowest_lead_price(container: ContainerDep) -> PublicLowestLeadPriceOut:
+    price = await container.lowest_lead_price.execute()
+    return PublicLowestLeadPriceOut(
+        amount=serializers.money_out(price) if price is not None else None
     )
 
 

@@ -52,6 +52,15 @@ EXPLORER_STATUSES = frozenset({LeadStatus.PUBLISHED, LeadStatus.EXHAUSTED})
 cliente); los retirados por el admin no se muestran."""
 
 
+def resolve_sale_price(price_override: Money | None, *, suggested: Money) -> Money:
+    """Regla unica del precio de venta: el fijado por el admin gana a la sugerencia.
+
+    Es la que aplica `Lead.sale_price`; existe suelta para quien solo conoce el precio
+    fijado (no el lead entero), como el "desde X" de la portada.
+    """
+    return price_override if price_override is not None else suggested
+
+
 @dataclass(frozen=True, slots=True)
 class LeadPhoto:
     storage_key: str
@@ -195,7 +204,7 @@ class Lead:
         categoria es solo la sugerencia, y el admin puede haberla sustituido para
         este contacto en concreto.
         """
-        return self.price_override if self.price_override is not None else suggested
+        return resolve_sale_price(self.price_override, suggested=suggested)
 
     # ----------------------------- Reglas --------------------------------
 

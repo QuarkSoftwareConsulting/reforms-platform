@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/Button";
 import { Card, Tag } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
+import { LEAD_PRICE_TAG } from "@/helpers/cacheTags";
 import { formatMoney } from "@/helpers/currency";
 import { useApiError } from "@/hooks/useApiError";
 import { type AppLocale } from "@/i18n/routing";
 import { adminService, type AdminLeadFilters } from "@/services/admin.service";
 import { leadsService } from "@/services/leads.service";
+import { revalidationService } from "@/services/revalidation.service";
 import type { AdminLead, AdminPurchase, Category } from "@/types/api";
 
 const EMPTY_FILTERS: AdminLeadFilters = {};
@@ -192,13 +194,15 @@ export function AdminLeads() {
                 variant="secondary"
                 loading={saving}
                 onClick={() =>
-                  void run(() =>
-                    adminService.setLeadPrice(
+                  void run(async () => {
+                    await adminService.setLeadPrice(
                       lead.id,
                       Number(priceDrafts[lead.id] ?? lead.price.amount_cents),
                       locale,
-                    ),
-                  )
+                    );
+                    // El "desde X" de la portada sale de estos precios: se regenera ya.
+                    void revalidationService.revalidate([LEAD_PRICE_TAG]);
+                  })
                 }
               >
                 {t("leads.savePrice")}
