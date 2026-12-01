@@ -6,8 +6,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Card, Skeleton } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/ChipGroup";
 import { ColumnChart, type ColumnDatum } from "@/components/ui/ColumnChart";
-import { formatMoney } from "@/helpers/currency";
-import { formatDay } from "@/helpers/date";
+import { formatCount, formatMoney } from "@/helpers/currency";
+import { formatDay, inclusiveDays } from "@/helpers/date";
 import { RANGE_PRESETS, useAdminDashboard, type RangePreset } from "@/hooks/useAdminDashboard";
 import type { AppLocale } from "@/i18n/routing";
 import type { DailyMetrics, Money } from "@/types/api";
@@ -60,12 +60,14 @@ export function AdminDashboard() {
     });
   const moneyTick = (currency: string) => (cents: number) =>
     formatMoney(moneyOf(cents, currency), locale);
-  // Totales del periodo elegido, sumados en cliente. El dinero se suma por divisa y se
-  // muestra cada una por separado: nunca se mezclan.
-  const periodTotal = (total: string) =>
-    t("dashboard.periodTotal", { total, days: dashboard.days });
+  // Totales del periodo, sumados en cliente. El dinero se suma por divisa y se muestra
+  // cada una por separado: nunca se mezclan. Los dias del rotulo salen de la serie que
+  // se suma, no del chip: al pulsar otro periodo (o si la peticion falla) el chip cambia
+  // antes que los datos, y el rotulo diria un periodo que la cifra no es.
+  const periodDays = series ? inclusiveDays(series.start, series.end) : dashboard.days;
+  const periodTotal = (total: string) => t("dashboard.periodTotal", { total, days: periodDays });
   const countTotal = (pick: (point: DailyMetrics) => number) =>
-    periodTotal(String(points.reduce((sum, point) => sum + pick(point), 0)));
+    periodTotal(formatCount(points.reduce((sum, point) => sum + pick(point), 0), locale));
   const moneyTotal = (
     key: "revenue_by_currency" | "topup_revenue_by_currency",
     fallbackCurrency: string,
