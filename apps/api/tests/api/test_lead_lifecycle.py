@@ -534,6 +534,29 @@ class TestAdminPricing:
         # Lo que se cobra en la pasarela tiene que ser lo mismo, no el sugerido.
         assert fake_gateway.requests[-1].amount.amount_cents == 2500
 
+    async def test_landing_announces_what_a_professional_pays_not_the_suggestion(
+        self,
+        api: AsyncClient,
+        carpentry_category: Category,
+        admin_auth: dict[str, str],
+    ) -> None:
+        empty = await api.get("/lowest-lead-price")
+        assert empty.status_code == 200
+        assert empty.json() == {"amount": None}
+
+        created = await publish_lead(api, carpentry_category)
+        suggested = await api.get("/lowest-lead-price")
+        assert suggested.json()["amount"]["amount_cents"] == 500
+
+        await api.put(
+            f"/admin/leads/{created['id']}/price", json={"amount_cents": 1800}, headers=admin_auth
+        )
+        priced = await api.get("/lowest-lead-price")
+        # Solo el importe, y es el que se cobra: el oficio sigue sugiriendo 5 EUR.
+        assert list(priced.json()) == ["amount"]
+        assert priced.json()["amount"]["amount_cents"] == 1800
+        assert CLIENT_PHONE not in priced.text
+
     async def test_clearing_the_price_returns_to_the_category_suggestion(
         self,
         api: AsyncClient,

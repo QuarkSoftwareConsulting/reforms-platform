@@ -30,6 +30,7 @@ from app.application.use_cases.create_lead import CreateLead
 from app.application.use_cases.credit_ledger import CreditLedgerService
 from app.application.use_cases.feature_flags import ListFeatureFlags
 from app.application.use_cases.get_lead_detail import GetLeadDetail
+from app.application.use_cases.get_lowest_lead_price import GetLowestLeadPrice
 from app.application.use_cases.handle_payment_event import (
     HandlePaymentEvent,
     PaymentEventOutcome,
@@ -95,6 +96,7 @@ __all__ = [
     "GetLandingServiceImage",
     "GetLeadDetail",
     "GetLeadPricing",
+    "GetLowestLeadPrice",
     "GetMetricsTimeseries",
     "GetProfessionalAccount",
     "GetProfessionalProfile",

@@ -32,6 +32,7 @@ from app.application.use_cases import (
     GetLandingServiceImage,
     GetLeadDetail,
     GetLeadPricing,
+    GetLowestLeadPrice,
     GetMetricsTimeseries,
     GetProfessionalAccount,
     GetProfessionalProfile,
@@ -178,6 +179,7 @@ class World:
     upsert_profile: UpsertProfessionalProfile = field(init=False)
     get_profile: GetProfessionalProfile = field(init=False)
     list_categories: ListCategories = field(init=False)
+    lowest_lead_price: GetLowestLeadPrice = field(init=False)
     list_feature_flags: ListFeatureFlags = field(init=False)
     request_upload: RequestPhotoUpload = field(init=False)
     lead_pricing: GetLeadPricing = field(init=False)
@@ -358,6 +360,7 @@ class World:
             professionals=self.professionals, categories=self.categories
         )
         self.list_categories = ListCategories(categories=self.categories)
+        self.lowest_lead_price = GetLowestLeadPrice(leads=self.leads, categories=self.categories)
         # Los tests corren como cualquier despliegue que no es produccion: flags de dev.
         self.list_feature_flags = ListFeatureFlags(
             flags=self.feature_flags, environment=FlagEnvironment.DEV

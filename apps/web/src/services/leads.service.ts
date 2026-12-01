@@ -1,6 +1,11 @@
 /** Endpoints de solicitudes. */
 
-import { CATALOG_TAG, DAILY_REVALIDATE_SECONDS, PRICING_TAG } from "@/helpers/cacheTags";
+import {
+  CATALOG_TAG,
+  DAILY_REVALIDATE_SECONDS,
+  LEAD_PRICE_TAG,
+  PRICING_TAG,
+} from "@/helpers/cacheTags";
 import type { ProjectSchedule, PropertyType } from "@/helpers/leadOptions";
 import { apiBaseUrl, request } from "@/services/api";
 import type {
@@ -105,6 +110,19 @@ export const leadsService = {
       anonymous: true,
       revalidate: DAILY_REVALIDATE_SECONDS,
       tags: [PRICING_TAG],
+    });
+  },
+
+  /**
+   * Lo que paga hoy un profesional por la solicitud abierta mas barata: el "desde X".
+   * `amount` null: no hay ninguna abierta.
+   */
+  lowestLeadPrice(locale: Locale): Promise<{ amount: Money | null }> {
+    return request<{ amount: Money | null }>("/lowest-lead-price", {
+      locale,
+      anonymous: true,
+      revalidate: DAILY_REVALIDATE_SECONDS,
+      tags: [LEAD_PRICE_TAG],
     });
   },
 

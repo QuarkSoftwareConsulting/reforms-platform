@@ -33,7 +33,7 @@ from app.domain.models import (
     VerificationEvent,
     VerificationStatus,
 )
-from app.domain.value_objects import Coordinates, PostalCode
+from app.domain.value_objects import Coordinates, Money, PostalCode
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +94,15 @@ class LeadDashboardCounts:
     disabled: int
     organic: int
     admin: int
+
+
+@dataclass(frozen=True, slots=True)
+class OpenLeadPrice:
+    """Precio fijado de las solicitudes abiertas de un oficio (una fila por combinacion)."""
+
+    category_id: UUID
+    price_override: Money | None
+    """`None`: se cobra el sugerido de la categoria."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,6 +178,13 @@ class LeadRepositoryPort(ABC):
 
     @abstractmethod
     async def count_admin(self, filters: AdminLeadFilters) -> int: ...
+
+    @abstractmethod
+    async def open_prices(self) -> list[OpenLeadPrice]:
+        """Precio fijado de las solicitudes que aun se pueden comprar, sin repetidos.
+
+        Abierta = publicada con plazas libres (`Lead.is_open`).
+        """
 
     @abstractmethod
     async def dashboard_counts(self) -> LeadDashboardCounts: ...

@@ -44,6 +44,7 @@ from app.application.use_cases import (
     GetLandingServiceImage,
     GetLeadDetail,
     GetLeadPricing,
+    GetLowestLeadPrice,
     GetMetricsTimeseries,
     GetProfessionalAccount,
     GetProfessionalProfile,
@@ -614,6 +615,10 @@ class RequestContainer:
     @property
     def list_categories(self) -> ListCategories:
         return ListCategories(categories=self.categories)
+
+    @property
+    def lowest_lead_price(self) -> GetLowestLeadPrice:
+        return GetLowestLeadPrice(leads=self.leads, categories=self.categories)
 
     @property
     def list_feature_flags(self) -> ListFeatureFlags:

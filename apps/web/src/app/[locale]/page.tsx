@@ -50,24 +50,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   let categories: CatalogCategory[] = [];
   let topup: Money | null = null;
+  let fromPrice: Money | null = null;
   try {
-    [categories, { amount: topup }] = await Promise.all([
+    [categories, { amount: topup }, { amount: fromPrice }] = await Promise.all([
       leadsService.categories(locale),
       leadsService.subscriptionPrice(locale),
+      leadsService.lowestLeadPrice(locale),
     ]);
   } catch (error) {
     // En produccion se propaga: Next conserva la version anterior (ver `toleratesApiOutage`).
     if (!toleratesApiOutage()) throw error;
   }
-
-  const cheapest = categories.reduce<CatalogCategory | null>(
-    (min, category) =>
-      min === null ||
-      category.suggested_lead_price.amount_cents < min.suggested_lead_price.amount_cents
-        ? category
-        : min,
-    null,
-  );
 
   const publishHref = path(locale, "publish");
   const projectsHref = path(locale, "projects");
@@ -228,10 +221,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <SectionHeading
             eyebrow={t("pricing.eyebrow")}
             title={
-              cheapest
-                ? t("pricing.headline", {
-                    price: formatPrice(cheapest.suggested_lead_price, locale),
-                  })
+              fromPrice
+                ? t("pricing.headline", { price: formatPrice(fromPrice, locale) })
                 : t("pricing.headlineFallback")
             }
             subtitle={t("pricing.body")}

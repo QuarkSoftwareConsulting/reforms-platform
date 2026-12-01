@@ -5,7 +5,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { CATALOG_TAG } from "@/helpers/cacheTags";
+import { CATALOG_TAG, LEAD_PRICE_TAG } from "@/helpers/cacheTags";
 import { useApiError } from "@/hooks/useApiError";
 import {
   adminService,
@@ -112,7 +112,9 @@ export function useAdminCatalog(): AdminCatalogState {
         await action();
         setNotice(message);
         // La landing y el formulario publico son estaticos: se regeneran con el cambio.
-        void revalidationService.revalidate([CATALOG_TAG]);
+        // El precio sugerido de un oficio es el de las solicitudes sin precio propio: el
+        // "desde X" tambien cambia.
+        void revalidationService.revalidate([CATALOG_TAG, LEAD_PRICE_TAG]);
         return true;
       } catch (caught) {
         // "En uso" llega como CATALOG_ITEM_IN_USE: el texto ya dice que se desactive.
