@@ -62,12 +62,21 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
   const photosErrorId = useId();
   // Campo de otro paso elegido en el resumen: se enfoca cuando ese paso ya se pinto.
   const [pendingFocus, setPendingFocus] = useState<LeadField | null>(null);
+  // Al elegir un oficio a mano, la vista baja a sus servicios (en movil quedan fuera de pantalla).
+  const servicesRef = useRef<HTMLDivElement>(null);
+  const [scrollToServices, setScrollToServices] = useState(false);
 
   useEffect(() => {
     if (!pendingFocus || FIELD_STEP[pendingFocus] !== form.step) return;
     focusField(formRef.current, pendingFocus);
     setPendingFocus(null);
   }, [pendingFocus, form.step]);
+
+  useEffect(() => {
+    if (!scrollToServices || !servicesRef.current) return;
+    servicesRef.current.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    setScrollToServices(false);
+  }, [scrollToServices, form.values.categoryId]);
 
   // Permite entrar desde la landing con el oficio ya elegido (?category=slug), y
   // opcionalmente uno de sus servicios (&service=slug).
@@ -225,7 +234,10 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
           <CategoryPicker
             categories={categories}
             selected={form.values.categoryId ? [form.values.categoryId] : []}
-            onChange={(ids) => form.setCategory(ids[0] ?? "")}
+            onChange={(ids) => {
+              form.setCategory(ids[0] ?? "");
+              setScrollToServices(true);
+            }}
             label={t("categoryLabel")}
             error={error("categoryId")}
             fieldKey="categoryId"
@@ -450,8 +462,8 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
       />
       {form.submitError && <Alert tone="error">{form.submitError}</Alert>}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-        {services && (
+      {services && (
+        <div ref={servicesRef} className="scroll-mt-4">
           <ChipGroup
             name="services"
             label={t("servicesLabel", {
@@ -467,30 +479,32 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
             multiple
             error={error("serviceIds")}
             fieldKey="serviceIds"
-            className="flex-1 rounded-option border border-line bg-surface p-5"
+            className="rounded-option border border-line bg-surface p-5"
           />
-        )}
-        <div className="flex items-center justify-between gap-3 lg:ml-auto lg:justify-end">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={form.goBack}
-            disabled={form.stepIndex === 0}
-          >
-            {tCommon("back")}
-          </Button>
-          <Button
-            type="submit"
-            size="lg"
-            loading={form.submitting || upload.uploading}
-          >
-            {isLastStep
-              ? form.submitting
-                ? t("submitting")
-                : t("submit")
-              : tCommon("next")}
-          </Button>
         </div>
+      )}
+      {/* Fija abajo en movil para que "Continuar" se vea sin recorrer la lista de oficios;
+          respeta la barra inferior de iPhone con safe-area-inset-bottom. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-0 sm:px-0 lg:static lg:mx-0 lg:justify-end lg:border-0 lg:bg-transparent lg:p-0">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={form.goBack}
+          disabled={form.stepIndex === 0}
+        >
+          {tCommon("back")}
+        </Button>
+        <Button
+          type="submit"
+          size="lg"
+          loading={form.submitting || upload.uploading}
+        >
+          {isLastStep
+            ? form.submitting
+              ? t("submitting")
+              : t("submit")
+            : tCommon("next")}
+        </Button>
       </div>
     </form>
   );
