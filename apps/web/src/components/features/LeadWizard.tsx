@@ -27,6 +27,7 @@ import { PROJECT_SCHEDULES, PROPERTY_TYPES } from "@/helpers/leadOptions";
 import { MIN_DESCRIPTION_LENGTH } from "@/helpers/validators";
 import {
   FIELD_STEP,
+  SMS_CODE_TTL_MINUTES,
   STEPS,
   useLeadForm,
   type LeadField,
@@ -366,12 +367,18 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
               <div className="space-y-2 rounded-option border border-brand bg-brand-soft p-5">
                 <TextField
                   label={t("phoneCodeLabel")}
-                  hint={t("phoneCodeHint", { phone: form.smsSentTo })}
+                  hint={t("phoneCodeHint", {
+                    phone: form.smsSentTo,
+                    minutes: SMS_CODE_TTL_MINUTES,
+                  })}
                   value={form.values.phoneCode}
                   onChange={(event) =>
                     form.setField("phoneCode", event.target.value)
                   }
-                  error={error("phoneCode")}
+                  error={
+                    error("phoneCode") ??
+                    (form.codeExpired ? t("phoneCodeExpired") : undefined)
+                  }
                   fieldKey="phoneCode"
                   // Sin `required` nativo: si el cliente corrige el telefono, el
                   // formulario tiene que poder enviarse para pedir otro codigo.

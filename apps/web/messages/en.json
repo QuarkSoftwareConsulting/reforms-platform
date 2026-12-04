@@ -172,7 +172,8 @@
     "servicesLabel": "What do you need in {category}?",
     "servicesHint": "Optional. Tick one or more services.",
     "phoneCodeLabel": "Verification code",
-    "phoneCodeHint": "We have sent it by text message to {phone}. Enter it to publish your request.",
+    "phoneCodeHint": "We have sent it by text message to {phone}. Enter it to publish your request. The code expires in {minutes} minutes.",
+    "phoneCodeExpired": "The code has expired. Request a new one.",
     "phoneCodeResend": "Send another code"
   },
   "project": {
