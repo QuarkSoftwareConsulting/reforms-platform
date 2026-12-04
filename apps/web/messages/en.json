@@ -26,7 +26,8 @@
     "languageEs": "Español",
     "languageEn": "English",
     "menu": "Open menu",
-    "subscription": "My monthly fee"
+    "subscription": "My monthly fee",
+    "balance": "Balance: {balance}"
   },
   "footer": {
     "tagline": "Your ideas. The best professionals.",
@@ -305,6 +306,7 @@
       "chargeback_reversal": "Return reversed: amount recovered"
     },
     "bannerActive": "Active account · Balance: {balance}",
+    "bannerBalance": "Balance: {balance}",
     "bannerInactive": "Inactive account: you can browse requests, but to buy contacts you need an up-to-date monthly top-up.",
     "bannerCta": "Activate monthly fee",
     "bannerManage": "View my monthly fee",
@@ -425,6 +427,8 @@
     "registerSubtitle": "Sign up free. You only pay for the contacts you buy.",
     "emailLabel": "Email",
     "passwordLabel": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "passwordHint": "At least 6 characters.",
     "submitLogin": "Log in",
     "submitRegister": "Create account",
@@ -445,6 +449,7 @@
       "professionals": "Professionals",
       "coverage": "Lead coverage",
       "liquidity": "Lead liquidity",
+      "liquidityHint": "Average contacts sold per request.",
       "paidPurchases": "Paid purchases",
       "revenue": "Confirmed revenue",
       "none": "No revenue yet",
@@ -561,13 +566,17 @@
       "purchasesChart": "Contacts sold per day",
       "revenueChart": "Contact revenue per day ({currency})",
       "topupsChart": "Top-ups collected per day ({currency})",
+      "periodTotal": "Total · {total} in the last {days} days",
       "showTable": "Show the data as a table",
       "day": "Day",
       "value": "Value",
       "published": "Published",
       "exhausted": "Sold out",
       "paidLeads": "Leads with at least one sale",
-      "topupRevenue": "Top-ups collected"
+      "topupRevenue": "Top-ups collected",
+      "totalsTitle": "Totals",
+      "totalsHint": "They do not depend on the selected period: it only filters the charts.",
+      "activityTitle": "Daily activity"
     },
     "users": {
       "title": "Users",

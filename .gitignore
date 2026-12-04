@@ -40,3 +40,6 @@ ui-debug.log
 
 # Otros
 arquitectura.md
+*.dump
+
+.atl/

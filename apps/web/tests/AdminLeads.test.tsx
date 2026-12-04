@@ -63,12 +63,42 @@ vi.mock("@/services/leads.service", () => ({
   leadsService: { categories: vi.fn().mockResolvedValue([lead.category]) },
 }));
 
+vi.mock("@/services/revalidation.service", () => ({
+  revalidationService: { revalidate: vi.fn().mockResolvedValue(undefined) },
+}));
+
 const { AdminLeads } = await import("@/components/features/AdminLeads");
 const { renderWithIntl, messages } = await import("./render");
 const { adminService } = await import("@/services/admin.service");
+const { revalidationService } = await import("@/services/revalidation.service");
 const { ApiError } = await import("@/services/api");
 
 describe("AdminLeads", () => {
+  it("refreshes the landing price after the admin changes a lead price", async () => {
+    vi.mocked(adminService.setLeadPrice).mockResolvedValueOnce(undefined);
+    vi.mocked(revalidationService.revalidate).mockClear();
+    renderWithIntl(<AdminLeads />);
+    await waitFor(() => expect(screen.getByText("Reparar persiana")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: messages.admin.leads.savePrice }));
+
+    await waitFor(() =>
+      expect(revalidationService.revalidate).toHaveBeenCalledWith(["lead-price"]),
+    );
+  });
+
+  it("leaves the landing alone when the price could not be saved", async () => {
+    vi.mocked(adminService.setLeadPrice).mockRejectedValueOnce(new Error("boom"));
+    vi.mocked(revalidationService.revalidate).mockClear();
+    renderWithIntl(<AdminLeads />);
+    await waitFor(() => expect(screen.getByText("Reparar persiana")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: messages.admin.leads.savePrice }));
+
+    await waitFor(() => expect(adminService.setLeadPrice).toHaveBeenCalled());
+    expect(revalidationService.revalidate).not.toHaveBeenCalled();
+  });
+
   it("never reads accidental client fields from an admin lead", async () => {
     const { container } = renderWithIntl(<AdminLeads />);
 

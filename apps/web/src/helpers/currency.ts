@@ -6,6 +6,11 @@ const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW", "CLP"]);
 
 const LOCALE_TAGS: Record<Locale, string> = { es: "es-ES", en: "en-US" };
 
+/** Recuento con las convenciones del idioma ("12.345" en espanol, "12,345" en ingles). */
+export function formatCount(value: number, locale: Locale = "es"): string {
+  return new Intl.NumberFormat(LOCALE_TAGS[locale]).format(value);
+}
+
 /** Convierte centimos a la unidad mayor de la divisa. */
 export function toUnits(amountCents: number, currency: string): number {
   return ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase())

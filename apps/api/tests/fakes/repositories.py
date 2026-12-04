@@ -27,6 +27,7 @@ from app.application.ports import (
     LeadRepositoryPort,
     LeadSearchFilters,
     LeadSearchRow,
+    OpenLeadPrice,
     PaidPurchaseMetrics,
     PostalCodeInfo,
     PostalCodeRepositoryPort,
@@ -268,6 +269,18 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             tz=tz,
         )
 
+    async def open_prices(self) -> list[OpenLeadPrice]:
+        await _round_trip()
+        return list(
+            {
+                (lead.category_id, lead.price_override): OpenLeadPrice(
+                    category_id=lead.category_id, price_override=lead.price_override
+                )
+                for lead in self.items.values()
+                if lead.is_open
+            }.values()
+        )
+
     async def dashboard_counts(self) -> LeadDashboardCounts:
         await _round_trip()
         values = list(self.items.values())
@@ -337,6 +350,21 @@ class InMemoryPurchaseRepository(PurchaseRepositoryPort):
         )
         return rows[offset : offset + limit]
 
+    async def list_history_for_professional(
+        self, professional_id: UUID, *, now: datetime, limit: int = 50, offset: int = 0
+    ) -> list[Purchase]:
+        await _round_trip()
+        rows = sorted(
+            (
+                p
+                for p in self.items.values()
+                if p.professional_id == professional_id and p.shows_in_history_at(now)
+            ),
+            key=lambda p: p.created_at,
+            reverse=True,
+        )
+        return rows[offset : offset + limit]
+
     async def list_expired_reservations(self, *, now: datetime, limit: int = 100) -> list[Purchase]:
         await _round_trip()
         return [p for p in self.items.values() if p.is_reservation_expired(now)][:limit]
@@ -365,9 +393,13 @@ class InMemoryPurchaseRepository(PurchaseRepositoryPort):
         await _round_trip()
         return _daily(
             (
-                (purchase.paid_at, purchase.price.currency, purchase.price.amount_cents)
+                (
+                    purchase.paid_at or purchase.created_at,
+                    purchase.price.currency,
+                    purchase.price.amount_cents,
+                )
                 for purchase in self.items.values()
-                if purchase.status is PurchaseStatus.PAID and purchase.paid_at is not None
+                if purchase.status is PurchaseStatus.PAID
             ),
             start=start,
             end=end,

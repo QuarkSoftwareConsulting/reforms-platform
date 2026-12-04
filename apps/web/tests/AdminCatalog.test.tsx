@@ -348,7 +348,7 @@ describe("AdminCatalog: servicios destacados en la landing", () => {
       }),
       "es",
     );
-    expect(revalidationService.revalidate).toHaveBeenCalledWith(["catalog"]);
+    expect(revalidationService.revalidate).toHaveBeenCalledWith(["catalog", "lead-price"]);
     vi.unstubAllGlobals();
   });
 

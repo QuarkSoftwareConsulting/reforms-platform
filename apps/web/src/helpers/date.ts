@@ -75,6 +75,12 @@ export function lastDaysRange(
   return { from: start.toISOString().slice(0, 10), to };
 }
 
+/** Dias naturales entre dos `YYYY-MM-DD`, ambos incluidos (el inverso de `lastDaysRange`). */
+export function inclusiveDays(from: string, to: string): number {
+  const span = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+  return Number.isNaN(span) ? 0 : Math.round(span / 86_400_000) + 1;
+}
+
 /** "3 mar" / "Mar 3" para un dia `YYYY-MM-DD`, sin desplazarlo por la zona horaria. */
 export function formatDay(day: string, locale: Locale = "es"): string {
   const date = new Date(`${day}T00:00:00Z`);

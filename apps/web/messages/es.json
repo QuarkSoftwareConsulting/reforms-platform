@@ -26,7 +26,8 @@
     "languageEs": "Español",
     "languageEn": "English",
     "menu": "Abrir menú",
-    "subscription": "Mi mensualidad"
+    "subscription": "Mi mensualidad",
+    "balance": "Saldo: {balance}"
   },
   "footer": {
     "tagline": "Tus ideas. Los mejores profesionales.",
@@ -305,6 +306,7 @@
       "chargeback_reversal": "Devolución anulada: importe recuperado"
     },
     "bannerActive": "Cuenta activa · Saldo: {balance}",
+    "bannerBalance": "Saldo: {balance}",
     "bannerInactive": "Cuenta inactiva: puedes ver las solicitudes, pero para comprar contactos necesitas la recarga mensual al día.",
     "bannerCta": "Activar mensualidad",
     "bannerManage": "Ver mi mensualidad",
@@ -425,6 +427,8 @@
     "registerSubtitle": "Regístrate gratis. Solo pagas por los contactos que compres.",
     "emailLabel": "Email",
     "passwordLabel": "Contraseña",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
     "passwordHint": "Mínimo 6 caracteres.",
     "submitLogin": "Entrar",
     "submitRegister": "Crear cuenta",
@@ -445,6 +449,7 @@
       "professionals": "Profesionales",
       "coverage": "Cobertura de leads",
       "liquidity": "Liquidez de leads",
+      "liquidityHint": "Contactos vendidos por solicitud, de media.",
       "paidPurchases": "Compras pagadas",
       "revenue": "Ingresos confirmados",
       "none": "Aún no hay ingresos",
@@ -561,13 +566,17 @@
       "purchasesChart": "Contactos vendidos por día",
       "revenueChart": "Ingresos por contactos por día ({currency})",
       "topupsChart": "Recargas cobradas por día ({currency})",
+      "periodTotal": "Total · {total} en los últimos {days} días",
       "showTable": "Ver los datos en una tabla",
       "day": "Día",
       "value": "Valor",
       "published": "Publicados",
       "exhausted": "Agotados",
       "paidLeads": "Leads con alguna venta",
-      "topupRevenue": "Recargas cobradas"
+      "topupRevenue": "Recargas cobradas",
+      "totalsTitle": "Totales",
+      "totalsHint": "No dependen del periodo elegido: el periodo solo filtra las gráficas.",
+      "activityTitle": "Actividad por día"
     },
     "users": {
       "title": "Usuarios",

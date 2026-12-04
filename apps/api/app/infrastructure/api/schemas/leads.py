@@ -79,6 +79,13 @@ class ServiceOut(ApiModel):
     """Nombre de la tarjeta: el corto que fijo el admin o, si no hay, `name`."""
 
 
+class PublicLowestLeadPriceOut(ApiModel):
+    """El "desde X" de la portada: lo que paga hoy un profesional por la solicitud mas barata."""
+
+    amount: MoneyOut | None
+    """`null` si no hay ninguna solicitud abierta."""
+
+
 class CatalogCategoryOut(CategoryOut):
     """Categoria con los servicios que hoy se ofrecen en el formulario."""
 

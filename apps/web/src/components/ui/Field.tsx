@@ -77,6 +77,8 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   hint?: ReactNode;
   /** Clave con la que `FormErrorSummary` encuentra el campo para llevar el foco. */
   fieldKey?: string;
+  /** Control posicionado al final del input (p. ej. el boton de mostrar contrasena). */
+  trailing?: ReactNode;
 }
 
 export function TextField({
@@ -86,20 +88,31 @@ export function TextField({
   className,
   required,
   fieldKey,
+  trailing,
   ...rest
 }: TextFieldProps) {
   const id = useId();
+  const input = (
+    <input
+      {...rest}
+      id={id}
+      data-field={fieldKey}
+      required={required}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(id, error, hint)}
+      className={cn(CONTROL_CLASSES, trailing && "pr-12", className)}
+    />
+  );
   return (
     <FieldShell label={label} htmlFor={id} error={error} hint={hint} required={required}>
-      <input
-        {...rest}
-        id={id}
-        data-field={fieldKey}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(CONTROL_CLASSES, className)}
-      />
+      {trailing ? (
+        <div className="relative">
+          {input}
+          <div className="absolute inset-y-0 right-0 flex items-center pr-2">{trailing}</div>
+        </div>
+      ) : (
+        input
+      )}
     </FieldShell>
   );
 }

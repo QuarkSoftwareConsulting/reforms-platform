@@ -19,6 +19,8 @@ interface ColumnChartProps {
   columns: [string, string];
   /** Formatea los ticks del eje Y (mismas unidades que `value`). */
   formatTick?: (value: number) => string;
+  /** Linea bajo el titulo (p. ej. el total del periodo). */
+  summary?: string;
 }
 
 const WIDTH = 640;
@@ -64,6 +66,7 @@ export function ColumnChart({
   tableLabel,
   columns,
   formatTick = (value) => String(value),
+  summary,
 }: ColumnChartProps) {
   const titleId = useId();
   const [active, setActive] = useState<number | null>(null);
@@ -85,6 +88,9 @@ export function ColumnChart({
     <figure className="space-y-2">
       <figcaption id={titleId} className="text-[15px] font-semibold text-ink">
         {title}
+        {summary && (
+          <span className="mt-0.5 block text-help font-normal text-secondary">{summary}</span>
+        )}
       </figcaption>
       <div className="relative">
         <svg

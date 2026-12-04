@@ -38,6 +38,14 @@ describe("POST /api/revalidate", () => {
     expect(revalidateTag.mock.calls).toEqual([["catalog"], ["pricing"]]);
   });
 
+  it("revalidates the lead price tag the landing 'from' price depends on", async () => {
+    meWith.mockResolvedValue({ role: "admin" });
+
+    await call({ tags: ["lead-price"] });
+
+    expect(revalidateTag.mock.calls).toEqual([["lead-price"]]);
+  });
+
   it("refuses a professional", async () => {
     meWith.mockResolvedValue({ role: "professional" });
     expect((await call({ tags: ["catalog"] })).status).toBe(403);

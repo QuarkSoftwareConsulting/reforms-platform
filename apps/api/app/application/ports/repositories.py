@@ -33,7 +33,7 @@ from app.domain.models import (
     VerificationEvent,
     VerificationStatus,
 )
-from app.domain.value_objects import Coordinates, PostalCode
+from app.domain.value_objects import Coordinates, Money, PostalCode
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +94,15 @@ class LeadDashboardCounts:
     disabled: int
     organic: int
     admin: int
+
+
+@dataclass(frozen=True, slots=True)
+class OpenLeadPrice:
+    """Precio fijado de las solicitudes abiertas de un oficio (una fila por combinacion)."""
+
+    category_id: UUID
+    price_override: Money | None
+    """`None`: se cobra el sugerido de la categoria."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +180,13 @@ class LeadRepositoryPort(ABC):
     async def count_admin(self, filters: AdminLeadFilters) -> int: ...
 
     @abstractmethod
+    async def open_prices(self) -> list[OpenLeadPrice]:
+        """Precio fijado de las solicitudes que aun se pueden comprar, sin repetidos.
+
+        Abierta = publicada con plazas libres (`Lead.is_open`).
+        """
+
+    @abstractmethod
     async def dashboard_counts(self) -> LeadDashboardCounts: ...
 
     @abstractmethod
@@ -207,7 +223,19 @@ class PurchaseRepositoryPort(ABC):
     @abstractmethod
     async def list_for_professional(
         self, professional_id: UUID, *, limit: int = 50, offset: int = 0
-    ) -> list[Purchase]: ...
+    ) -> list[Purchase]:
+        """Todas las compras del profesional, en cualquier estado."""
+
+    @abstractmethod
+    async def list_history_for_professional(
+        self, professional_id: UUID, *, now: datetime, limit: int = 50, offset: int = 0
+    ) -> list[Purchase]:
+        """Historial "Mis contactos": solo las compras que `shows_in_history_at(now)`.
+
+        Las compras que ocupan plaza: pagadas, reembolsadas y reservas vigentes.
+        Deja fuera reservas caducadas y pagos fallidos, que repetian el lead junto
+        a su compra pagada. Mas recientes primero.
+        """
 
     @abstractmethod
     async def list_expired_reservations(self, *, now: datetime, limit: int = 100) -> list[Purchase]:
@@ -226,7 +254,10 @@ class PurchaseRepositoryPort(ABC):
 
     @abstractmethod
     async def daily_paid(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
-        """Compras pagadas por dia de `paid_at` en `[start, end)`, con su importe."""
+        """Compras pagadas por dia de pago en `[start, end)`, con su importe.
+
+        El dia es `paid_at`, o `created_at` si falta: toda compra del total sale en la serie.
+        """
 
     @abstractmethod
     async def list_admin(self, filters: AdminPurchaseFilters) -> list[Purchase]:
