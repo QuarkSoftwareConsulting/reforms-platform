@@ -3,7 +3,7 @@
 /** Estado del formulario de publicacion por pasos. */
 
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { z } from "zod";
 
 import { useApiError, useApiFormErrors, type FieldErrorMap } from "@/hooks/useApiError";
@@ -15,6 +15,9 @@ import {
 import type { ProjectSchedule, PropertyType } from "@/helpers/leadOptions";
 import { leadsService } from "@/services/leads.service";
 import type { CreatedLead, Locale } from "@/types/api";
+
+/** Minutos de validez del codigo SMS: debe coincidir con Twilio Verify (por defecto 10). */
+export const SMS_CODE_TTL_MINUTES = 10;
 
 export const STEPS = ["category", "details", "contact"] as const;
 export type Step = (typeof STEPS)[number];
@@ -140,6 +143,8 @@ export interface LeadFormState {
   created: CreatedLead | null;
   /** Movil al que se envio el SMS; mientras sea `null` no se pide codigo. */
   smsSentTo: string | null;
+  /** El codigo enviado ya cumplio su vida util: hay que pedir otro. */
+  codeExpired: boolean;
   resendingCode: boolean;
   resendCode: () => Promise<void>;
   setField: <K extends keyof LeadFormValues>(field: K, value: LeadFormValues[K]) => void;
@@ -189,6 +194,19 @@ export function useLeadForm(): LeadFormState {
   const [smsRequired, setSmsRequired] = useState<boolean | null>(null);
   const [smsSentTo, setSmsSentTo] = useState<string | null>(null);
   const [resendingCode, setResendingCode] = useState(false);
+  // Cada envio (tambien al mismo telefono) reinicia el cronometro de caducidad.
+  const [codeSentSeq, setCodeSentSeq] = useState(0);
+  const [codeExpired, setCodeExpired] = useState(false);
+
+  useEffect(() => {
+    if (smsSentTo === null) return;
+    setCodeExpired(false);
+    const timer = setTimeout(() => {
+      setValues((current) => ({ ...current, phoneCode: "" }));
+      setCodeExpired(true);
+    }, SMS_CODE_TTL_MINUTES * 60_000);
+    return () => clearTimeout(timer);
+  }, [smsSentTo, codeSentSeq]);
 
   const step = STEPS[stepIndex] ?? "category";
 
@@ -277,6 +295,7 @@ export function useLeadForm(): LeadFormState {
     try {
       await leadsService.startPhoneVerification(phone);
       setSmsSentTo(phone);
+      setCodeSentSeq((seq) => seq + 1);
     } catch (caught) {
       setSubmitError(translateError(caught));
     } finally {
@@ -302,6 +321,7 @@ export function useLeadForm(): LeadFormState {
           setSmsRequired(required);
           if (required) {
             setSmsSentTo(phone);
+            setCodeSentSeq((seq) => seq + 1);
             setValues((current) => ({ ...current, phoneCode: "" }));
             return;
           }
@@ -362,6 +382,7 @@ export function useLeadForm(): LeadFormState {
     setSubmitError(null);
     setCreated(null);
     setSmsSentTo(null);
+    setCodeExpired(false);
   }, []);
 
   return useMemo(
@@ -375,6 +396,7 @@ export function useLeadForm(): LeadFormState {
       submitting,
       created,
       smsSentTo,
+      codeExpired,
       resendingCode,
       resendCode,
       setField,
@@ -396,6 +418,7 @@ export function useLeadForm(): LeadFormState {
       submitting,
       created,
       smsSentTo,
+      codeExpired,
       resendingCode,
       resendCode,
       setField,
