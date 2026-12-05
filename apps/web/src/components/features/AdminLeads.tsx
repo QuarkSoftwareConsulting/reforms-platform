@@ -10,7 +10,9 @@ import { Card, Tag } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { LEAD_PRICE_TAG } from "@/helpers/cacheTags";
+import { parsePriceCents, priceInput } from "@/helpers/catalog";
 import { formatMoney } from "@/helpers/currency";
+import { formatDate } from "@/helpers/date";
 import { useApiError } from "@/hooks/useApiError";
 import { type AppLocale } from "@/i18n/routing";
 import { adminService, type AdminLeadFilters } from "@/services/admin.service";
@@ -28,6 +30,7 @@ export function AdminLeads() {
   const locale = useLocale() as AppLocale;
   const t = useTranslations("admin");
   const tCommon = useTranslations("common");
+  const tValidation = useTranslations("validation");
   const translateError = useApiError();
   const [leads, setLeads] = useState<AdminLead[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -36,6 +39,7 @@ export function AdminLeads() {
   const [selectedLead, setSelectedLead] = useState<AdminLead | null>(null);
   const [purchases, setPurchases] = useState<AdminPurchase[] | null>(null);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [priceErrors, setPriceErrors] = useState<Record<string, boolean>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -93,6 +97,32 @@ export function AdminLeads() {
   function closePurchases(): void {
     setSelectedLead(null);
     setPurchases(null);
+  }
+
+  function editPrice(leadId: string, value: string): void {
+    setPriceDrafts((current) => ({ ...current, [leadId]: value }));
+    setPriceErrors((current) => ({ ...current, [leadId]: false }));
+  }
+
+  function savePrice(lead: AdminLead): void {
+    // El admin escribe euros y el API recibe centimos: con el campo en centimos era facil
+    // cobrar 0,18 EUR escribiendo "18".
+    const cents = parsePriceCents(priceDrafts[lead.id] ?? priceInput(lead.price.amount_cents));
+    if (cents === null) {
+      setPriceErrors((current) => ({ ...current, [lead.id]: true }));
+      return;
+    }
+    void run(async () => {
+      await adminService.setLeadPrice(lead.id, cents, locale);
+      // Tras guardar, el campo vuelve a mostrar el precio vigente ya formateado.
+      setPriceDrafts((current) => {
+        const next = { ...current };
+        delete next[lead.id];
+        return next;
+      });
+      // El "desde X" de la portada sale de estos precios: se regenera ya.
+      void revalidationService.revalidate([LEAD_PRICE_TAG]);
+    });
   }
 
   function updateFilter(key: keyof AdminLeadFilters, value: string): void {
@@ -176,34 +206,28 @@ export function AdminLeads() {
             </div>
             <p className="line-clamp-2 text-sm text-secondary">{lead.description}</p>
             <p className="text-sm text-secondary">
-              {t("leads.slots", { sold: lead.purchases_count, max: lead.max_purchases })}
+              {lead.published_at
+                ? t("leads.publishedAt", { date: formatDate(lead.published_at, locale) })
+                : t("leads.unpublished")}{" "}
+              · {t("leads.slots", { sold: lead.purchases_count, max: lead.max_purchases })}
+            </p>
+            {/* El precio vigente aparte del campo: mientras se edita, el borrador no lo es. */}
+            <p className="text-sm font-medium text-ink">
+              {t("leads.currentPrice", { amount: formatMoney(lead.price, locale) })}
             </p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
               <TextField
                 label={t("leads.price")}
-                value={priceDrafts[lead.id] ?? String(lead.price.amount_cents)}
-                onChange={(event) =>
-                  setPriceDrafts((current) => ({ ...current, [lead.id]: event.target.value }))
-                }
-                inputMode="numeric"
-                type="number"
-                min="1"
+                error={priceErrors[lead.id] ? tValidation("catalogPrice") : undefined}
+                value={priceDrafts[lead.id] ?? priceInput(lead.price.amount_cents)}
+                onChange={(event) => editPrice(lead.id, event.target.value)}
+                inputMode="decimal"
               />
               <Button
                 className="self-end"
                 variant="secondary"
                 loading={saving}
-                onClick={() =>
-                  void run(async () => {
-                    await adminService.setLeadPrice(
-                      lead.id,
-                      Number(priceDrafts[lead.id] ?? lead.price.amount_cents),
-                      locale,
-                    );
-                    // El "desde X" de la portada sale de estos precios: se regenera ya.
-                    void revalidationService.revalidate([LEAD_PRICE_TAG]);
-                  })
-                }
+                onClick={() => savePrice(lead)}
               >
                 {t("leads.savePrice")}
               </Button>
