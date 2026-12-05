@@ -172,7 +172,8 @@
     "servicesLabel": "¿Qué necesitas en {category}?",
     "servicesHint": "Opcional. Marca uno o varios servicios.",
     "phoneCodeLabel": "Código de verificación",
-    "phoneCodeHint": "Te lo hemos enviado por SMS al {phone}. Escríbelo para publicar tu solicitud.",
+    "phoneCodeHint": "Te lo hemos enviado por SMS al {phone}. Escríbelo para publicar tu solicitud. El código caduca en {minutes} minutos.",
+    "phoneCodeExpired": "El código ha caducado. Pide otro.",
     "phoneCodeResend": "Enviar otro código"
   },
   "project": {
