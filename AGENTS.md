@@ -114,6 +114,11 @@ Stripe a `POST /api/v1/webhooks/stripe`. Una compra pagada **con saldo** pasa a 
 checkout porque ese dinero ya lo confirmó el webhook al cobrar la recarga (`invoice.paid`).
 → Nunca marques una compra como pagada desde una petición del navegador.
 → Nunca abones saldo ni actives una cuenta fuera del webhook (ni al volver del checkout).
+→ El checkout de un contacto solo ofrece tarjeta (`PURCHASE_PAYMENT_METHODS`), fijado en
+código y no en el Dashboard de Stripe. Con un medio asíncrono (SEPA, transferencia) la
+sesión se completa con `payment_status=unpaid`: ese `checkout.session.completed` se ignora
+y solo desbloquea `async_payment_succeeded` (issue #64). No añadas un medio que no cobre al
+instante: la reserva dura 30 min y el adeudo, días.
 
 **4.3 · El webhook es idempotente.**
 `processed_payment_events` (clave primaria + `ON CONFLICT DO NOTHING`) es el cerrojo.
