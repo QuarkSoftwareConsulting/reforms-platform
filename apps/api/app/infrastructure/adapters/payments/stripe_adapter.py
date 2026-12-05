@@ -89,6 +89,13 @@ LIVE_SUBSCRIPTION_STATUSES = frozenset({"active", "trialing", "past_due", "unpai
 # SEPA (el primer cobro tarda unos dias en confirmarse).
 SUBSCRIPTION_PAYMENT_METHODS = ["card", "sepa_debit"]
 
+# Medios de pago de la compra de un contacto: solo tarjeta (Apple Pay y Google Pay
+# incluidos). El contacto se cede en cuanto llega el pago y no se puede devolver; un
+# medio asincrono (adeudo SEPA, transferencia) confirmaria dias despues, con la
+# reserva de 30 min ya caducada. Fijarlo aqui evita que activar un medio nuevo en el
+# Dashboard de Stripe lo ofrezca tambien para los contactos (issue #64).
+PURCHASE_PAYMENT_METHODS = ["card"]
+
 # Tipo de identificador fiscal de Stripe para Espana. Acepta NIF, NIE y CIF (comprobado
 # en modo test); `eu_vat` exigiria estar dado de alta en el VIES.
 SPAIN_TAX_ID_TYPE: Final = "es_cif"
@@ -125,6 +132,7 @@ class StripePaymentGateway(PaymentPort):
 
         params: dict[str, Any] = {
             "mode": "payment",
+            "payment_method_types": PURCHASE_PAYMENT_METHODS,
             "line_items": [
                 {
                     "quantity": 1,
@@ -600,6 +608,21 @@ def _classify(raw_type: str, obj: dict[str, Any], purchase_id: UUID | None) -> P
         # cuenta solo se activa con `invoice.paid`.
         if raw_type == "checkout.session.completed":
             return PaymentEventType.SUBSCRIPTION_CHECKOUT_COMPLETED
+        return PaymentEventType.IGNORED
+
+    if (
+        raw_type == "checkout.session.completed"
+        and obj.get("object") == "checkout.session"
+        and obj.get("payment_status") != "paid"
+    ):
+        # Con un medio asincrono la sesion se completa antes de cobrar
+        # (`payment_status=unpaid`): desbloquear aqui cederia el contacto sin dinero
+        # (4.2). El cobro real llega como `async_payment_succeeded`.
+        logger.warning(
+            "stripe_checkout_completado_sin_pago: session=%s payment_status=%s",
+            obj.get("id"),
+            obj.get("payment_status"),
+        )
         return PaymentEventType.IGNORED
 
     if raw_type in DISPUTE_EVENT_TYPES:

@@ -47,6 +47,7 @@ def checkout_completed_payload(
     *,
     event_id: str = "evt_test_1",
     event_type: str = "checkout.session.completed",
+    payment_status: str = "paid",
 ) -> str:
     return json.dumps(
         {
@@ -57,6 +58,8 @@ def checkout_completed_payload(
                 "object": {
                     "id": "cs_test_123",
                     "object": "checkout.session",
+                    "mode": "payment",
+                    "payment_status": payment_status,
                     "payment_intent": "pi_test_456",
                     "amount_total": 500,
                     "currency": "eur",
@@ -101,6 +104,28 @@ class TestWebhookParsing:
     def test_maps_async_payment_success_to_completed(self, gateway: StripePaymentGateway) -> None:
         payload = checkout_completed_payload(
             str(uuid4()), event_type="checkout.session.async_payment_succeeded"
+        )
+        event = gateway.parse_webhook_event(payload.encode(), sign(payload))
+        assert event.type is PaymentEventType.CHECKOUT_COMPLETED
+
+    @pytest.mark.parametrize("payment_status", ["unpaid", "no_payment_required"])
+    def test_a_completed_checkout_without_money_does_not_unlock(
+        self, gateway: StripePaymentGateway, payment_status: str
+    ) -> None:
+        """Issue #64: con un medio asincrono la sesion se completa antes de cobrar."""
+        payload = checkout_completed_payload(str(uuid4()), payment_status=payment_status)
+        event = gateway.parse_webhook_event(payload.encode(), sign(payload))
+        assert event.type is PaymentEventType.IGNORED
+
+    def test_the_async_payment_confirmation_still_unlocks(
+        self, gateway: StripePaymentGateway
+    ) -> None:
+        # Tras un `completed` sin pago, el cobro llega en otro evento: ese si desbloquea.
+        payload = checkout_completed_payload(
+            str(uuid4()),
+            event_id="evt_async_ok",
+            event_type="checkout.session.async_payment_succeeded",
+            payment_status="paid",
         )
         event = gateway.parse_webhook_event(payload.encode(), sign(payload))
         assert event.type is PaymentEventType.CHECKOUT_COMPLETED
@@ -443,6 +468,36 @@ class TestConfigurationGuards:
             await gateway.create_checkout_session(request)
         assert exc.value.code == "PAYMENT_GATEWAY_ERROR"
         assert exc.value.status == 503
+
+    async def test_purchase_checkout_offers_only_card(self) -> None:
+        """Issue #64: un medio activado en el Dashboard no llega al checkout del contacto."""
+        from app.application.ports import CheckoutRequest
+        from app.domain.value_objects import Money
+
+        session = {
+            "id": "cs_1",
+            "object": "checkout.session",
+            "url": "https://checkout.stripe.com/c/pay/cs_1",
+            "expires_at": 1_780_000_000,
+        }
+        http = ScriptedHttpClient({("POST", "/v1/checkout/sessions"): (200, session)})
+        await gateway_with(http).create_checkout_session(
+            CheckoutRequest(
+                purchase_id=uuid4(),
+                lead_id=uuid4(),
+                professional_id=uuid4(),
+                amount=Money(500, "EUR"),
+                product_name="Carpinteria - Madrid",
+                product_description="Reparar armario",
+                customer_email=None,
+                success_url="https://reformahub.test/es/mis-contactos",
+                cancel_url="https://reformahub.test/es/proyectos/1",
+            )
+        )
+
+        sent = form(http.bodies[("POST", "/v1/checkout/sessions")])
+        assert sent["payment_method_types[0]"] == ["card"]
+        assert "payment_method_types[1]" not in sent
 
     async def test_creating_a_monthly_price_without_a_secret_key_is_a_gateway_error(
         self,
