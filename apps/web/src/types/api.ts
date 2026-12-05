@@ -306,6 +306,8 @@ export interface AdminLead {
   postal_code_prefix: string;
   category: Category;
   created_at: string;
+  /** `null` si nunca se publico. */
+  published_at: string | null;
   status: "published" | "exhausted" | "disabled";
   source: "organic" | "admin";
   purchases_count: number;

@@ -30,6 +30,7 @@ const lead = {
     suggested_lead_price: { amount_cents: 500, currency: "EUR", formatted: "5,00 €" },
   },
   created_at: "2026-03-01T12:00:00Z",
+  published_at: "2026-03-01T12:00:00Z" as string | null,
   status: "published" as const,
   source: "admin" as const,
   purchases_count: 0,
@@ -85,6 +86,68 @@ describe("AdminLeads", () => {
     await waitFor(() =>
       expect(revalidationService.revalidate).toHaveBeenCalledWith(["lead-price"]),
     );
+  });
+
+  it("shows the lead price in euros instead of cents", async () => {
+    renderWithIntl(<AdminLeads />);
+    await waitFor(() => expect(screen.getByText("Reparar persiana")).toBeDefined());
+
+    const field = screen.getByLabelText(messages.admin.leads.price) as HTMLInputElement;
+    expect(field.value).toBe("5,00");
+    const current = messages.admin.leads.currentPrice.replace("{amount}", "");
+    expect(screen.getByText(new RegExp(`^${current}5,00`))).toBeDefined();
+  });
+
+  it.each([
+    ["18", 1800],
+    ["18,50", 1850],
+    ["0.99", 99],
+  ])("sends %s euros as %i cents", async (typed, cents) => {
+    vi.mocked(adminService.setLeadPrice).mockClear();
+    vi.mocked(adminService.setLeadPrice).mockResolvedValueOnce(undefined);
+    renderWithIntl(<AdminLeads />);
+    await waitFor(() => expect(screen.getByText("Reparar persiana")).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(messages.admin.leads.price), {
+      target: { value: typed },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.admin.leads.savePrice }));
+
+    await waitFor(() =>
+      expect(adminService.setLeadPrice).toHaveBeenCalledWith(lead.id, cents, "es"),
+    );
+  });
+
+  it.each(["0", "abc", "1000,01", "18,505"])(
+    "rejects %s on the field without calling the API",
+    async (typed) => {
+      vi.mocked(adminService.setLeadPrice).mockClear();
+      renderWithIntl(<AdminLeads />);
+      await waitFor(() => expect(screen.getByText("Reparar persiana")).toBeDefined());
+
+      const field = screen.getByLabelText(messages.admin.leads.price);
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.click(screen.getByRole("button", { name: messages.admin.leads.savePrice }));
+
+      expect(await screen.findByText(messages.validation.catalogPrice)).toBeDefined();
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(adminService.setLeadPrice).not.toHaveBeenCalled();
+    },
+  );
+
+  it("shows when each lead was published", async () => {
+    vi.mocked(adminService.leads).mockResolvedValueOnce({
+      items: [lead, { ...lead, id: "lead-admin-2", title: "Pintar salon", published_at: null }],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    });
+    renderWithIntl(<AdminLeads />);
+    await waitFor(() => expect(screen.getByText("Pintar salon")).toBeDefined());
+
+    const published = messages.admin.leads.publishedAt.replace("{date}", "01 mar 2026");
+    expect(screen.getByText(new RegExp(`^${published}`))).toBeDefined();
+    expect(screen.getByText(new RegExp(`^${messages.admin.leads.unpublished}`))).toBeDefined();
   });
 
   it("leaves the landing alone when the price could not be saved", async () => {

@@ -204,6 +204,8 @@ class AdminLeadItem:
     source: LeadSource
     purchases_count: int
     max_purchases: int
+    # `None` si nunca se publico. No sale de `LeadPublicView`: el explorador no la usa.
+    published_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)

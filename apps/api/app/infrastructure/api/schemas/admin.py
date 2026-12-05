@@ -173,6 +173,7 @@ class AdminLeadOut(ApiModel):
     postal_code_prefix: str
     category: CategoryOut
     created_at: datetime
+    published_at: datetime | None
     status: str
     source: str
     purchases_count: int

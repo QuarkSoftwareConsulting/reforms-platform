@@ -438,6 +438,7 @@ def admin_lead_out(item: AdminLeadItem, *, locale: str) -> AdminLeadOut:
         postal_code_prefix=view.postal_code_prefix,
         category=category_out(item.category, locale),
         created_at=view.created_at,
+        published_at=item.published_at,
         status=item.status.value,
         source=item.source.value,
         purchases_count=item.purchases_count,
