@@ -278,6 +278,10 @@ def checkout_completed_event(purchase_id: str, session_id: str, event_id: str) -
                 "object": {
                     "id": session_id,
                     "object": "checkout.session",
+                    # Stripe siempre los envia; sin `payment_status=paid` el adaptador
+                    # no desbloquea (issue #64).
+                    "mode": "payment",
+                    "payment_status": "paid",
                     "payment_intent": f"pi_verify_{uuid.uuid4().hex[:12]}",
                     "amount_total": 500,
                     "currency": "eur",
