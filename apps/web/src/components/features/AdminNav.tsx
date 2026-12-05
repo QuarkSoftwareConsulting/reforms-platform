@@ -17,9 +17,10 @@ export function AdminNav() {
   const { count } = useAdminPending();
 
   return (
-    // En movil las pestanas no caben: se desplazan en horizontal en vez de partirse.
-    <nav aria-label={t("label")} className="-mx-1 overflow-x-auto border-b border-line">
-      <ul className="flex min-w-max gap-1 px-1">
+    // En movil las pestanas van en rejilla de 3 columnas (2 filas) para que quepan a 390 px
+    // sin desplazamiento horizontal; desde `sm` vuelven a una sola fila.
+    <nav aria-label={t("label")} className="border-b border-line">
+      <ul className="grid grid-cols-3 gap-1 sm:flex">
         {ADMIN_SECTIONS.map((section) => {
           const href = path(locale, "admin", section.suffix);
           // "Resumen" es la raiz: con `startsWith` estaria activa en todas.
@@ -31,7 +32,7 @@ export function AdminNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-[14.5px] transition-colors",
+                  "-mb-px flex items-center justify-center gap-2 border-b-2 px-2 py-3 text-center text-[14.5px] transition-colors sm:justify-start sm:px-4",
                   active
                     ? "border-brand font-semibold text-ink"
                     : "border-transparent text-secondary hover:text-ink",
