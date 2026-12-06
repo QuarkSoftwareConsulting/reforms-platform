@@ -37,6 +37,13 @@ class Purchase:
     credit_applied: Money | None = None
 
     def __post_init__(self) -> None:
+        # `mark_paid` siempre fecha el pago y reembolsar no lo borra. Sin fecha, la venta
+        # sumaria en los ingresos del Resumen sin caer en ningun dia de la grafica (#45).
+        # La BD lo impone tambien (`ck_lead_purchases_paid_has_paid_at`).
+        if self.status.requires_paid_at and self.paid_at is None:
+            raise PurchaseNotPayableError(
+                f"Una compra en estado {self.status.value} debe tener fecha de pago"
+            )
         if self.credit_applied is None:
             return
         if self.credit_applied.currency != self.price.currency:

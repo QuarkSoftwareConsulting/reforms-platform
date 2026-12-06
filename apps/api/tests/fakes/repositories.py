@@ -401,13 +401,12 @@ class InMemoryPurchaseRepository(PurchaseRepositoryPort):
         await _round_trip()
         return _daily(
             (
-                (
-                    purchase.paid_at or purchase.created_at,
-                    purchase.price.currency,
-                    purchase.price.amount_cents,
-                )
+                (paid_at, purchase.price.currency, purchase.price.amount_cents)
                 for purchase in self.items.values()
+                # `Purchase` no se construye pagada sin `paid_at`; el `is not None` solo
+                # estrecha el tipo para mypy.
                 if purchase.status is PurchaseStatus.PAID
+                and (paid_at := purchase.paid_at) is not None
             ),
             start=start,
             end=end,

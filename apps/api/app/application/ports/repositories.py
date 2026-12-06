@@ -256,7 +256,8 @@ class PurchaseRepositoryPort(ABC):
     async def daily_paid(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         """Compras pagadas por dia de pago en `[start, end)`, con su importe.
 
-        El dia es `paid_at`, o `created_at` si falta: toda compra del total sale en la serie.
+        El dia es `paid_at`, que una compra pagada siempre tiene: toda compra del total sale
+        en la serie.
         """
 
     @abstractmethod
