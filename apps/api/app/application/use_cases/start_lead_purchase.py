@@ -111,6 +111,11 @@ class StartLeadPurchase:
             # job la cierren, y el indice unico parcial la cuenta: sin cerrarla aqui, la
             # nueva reserva da un 500 (issue #62). Se cierra dentro del bloqueo del lead
             # y devuelve el saldo en la misma transaccion (orden: lead y luego cuenta).
+            # No se cierra la sesion de Stripe (a diferencia de ReleaseExpiredReservations):
+            # caduca `reservation_grace_minutes` antes que la reserva, asi que ya esta
+            # cerrada, y un pago tardio se reembolsa (issue #63).
+            # Limite: si la compra falla despues (LEAD_CAP_REACHED, cuenta inactiva,
+            # deuda), la transaccion se revierte y este cierre tambien; lo hace el job.
             stale = await self.purchases.find_expired_reservation_for_lead_and_professional(
                 lead_id, professional_id, now=now
             )

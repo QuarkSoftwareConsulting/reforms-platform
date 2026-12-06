@@ -64,3 +64,16 @@ class TestPaymentSecrets:
         )
         assert settings.unconfigured_payment_secrets() == ["STRIPE_WEBHOOK_SECRET"]
         settings.assert_production_ready()
+
+
+class TestCronToken:
+    def test_surrounding_whitespace_is_trimmed(self) -> None:
+        settings = Settings(_env_file=None, cron_token="  " + "a" * 32 + "\n")
+        assert settings.cron_token == "a" * 32
+
+    def test_empty_token_keeps_the_endpoint_off(self) -> None:
+        assert Settings(_env_file=None, cron_token=" \n").cron_token == ""
+
+    def test_short_token_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="CRON_TOKEN"):
+            Settings(_env_file=None, cron_token="a" * 31)

@@ -29,9 +29,12 @@ async def require_cron_token(
         raise HTTPException(status_code=404, detail="Not Found")
     # Comparacion en tiempo constante, sobre bytes: compare_digest con str no ASCII
     # lanzaria TypeError (500) ante una cabecera hostil.
-    if x_cron_token is None or not hmac.compare_digest(
-        x_cron_token.encode("utf-8"), expected.encode("utf-8")
-    ):
+    if x_cron_token is None:
+        logger.warning("cron_token_rechazado", reason="missing")
+        raise HTTPException(status_code=401, detail="Invalid cron token")
+    if not hmac.compare_digest(x_cron_token.encode("utf-8"), expected.encode("utf-8")):
+        # Sin el valor recibido: un token mal pegado es casi el real.
+        logger.warning("cron_token_rechazado", reason="mismatch")
         raise HTTPException(status_code=401, detail="Invalid cron token")
 
 

@@ -13,7 +13,7 @@ from tests.fakes import FakeClock
 pytestmark = pytest.mark.integration
 
 URL = "/internal/jobs/release-reservations"
-TOKEN = "t0ken-de-prueba"
+TOKEN = "t0ken-de-prueba-" + "x" * 32
 
 
 class TestAuthentication:
