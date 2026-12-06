@@ -116,15 +116,21 @@ class InMemoryUnitOfWork(UnitOfWork):
         self.rollbacks = 0
         self.depth = 0
         self._on_close: list[Callable[[], None]] = []
+        self._on_rollback: list[Callable[[], None]] = []
 
     def register_release(self, release: Callable[[], None]) -> None:
         self._on_close.append(release)
+
+    def register_undo(self, undo: Callable[[], None]) -> None:
+        """Escritura que un rollback debe deshacer (solo la usan los fakes que lo necesitan)."""
+        self._on_rollback.append(undo)
 
     def _close(self) -> None:
         self.depth -= 1
         for release in self._on_close:
             release()
         self._on_close.clear()
+        self._on_rollback.clear()
 
     async def begin(self) -> None:
         await _round_trip()
@@ -137,6 +143,8 @@ class InMemoryUnitOfWork(UnitOfWork):
 
     async def rollback(self) -> None:
         await _round_trip()
+        for undo in reversed(self._on_rollback):
+            undo()
         self._close()
         self.rollbacks += 1
 
@@ -786,8 +794,17 @@ class InMemoryPostalCodeRepository(PostalCodeRepositoryPort):
 
 
 class InMemoryProcessedEventRepository(ProcessedEventRepositoryPort):
-    def __init__(self) -> None:
+    """Registro de eventos procesados.
+
+    Con `uow`, un rollback deshace el registro igual que en Postgres: un evento cuyo
+    manejo falla no queda como procesado y su reintento vuelve a ejecutarlo. Sin eso,
+    un webhook que respondiera error en cada reintento pareceria un duplicado
+    inofensivo en los tests (issue #63).
+    """
+
+    def __init__(self, *, uow: InMemoryUnitOfWork | None = None) -> None:
         self.seen: dict[str, dict[str, object]] = {}
+        self.uow = uow
 
     async def mark_processed(
         self, event_id: str, event_type: str, payload: dict[str, object]
@@ -796,6 +813,8 @@ class InMemoryProcessedEventRepository(ProcessedEventRepositoryPort):
         if event_id in self.seen:
             return False
         self.seen[event_id] = {"type": event_type, "payload": payload}
+        if self.uow is not None:
+            self.uow.register_undo(lambda: self.seen.pop(event_id, None))
         return True
 
 

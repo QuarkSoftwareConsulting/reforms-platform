@@ -127,7 +127,23 @@ class Purchase:
         self.status = PurchaseStatus.FAILED
         self.reserved_until = None
 
+    def record_refunded_late_payment(self, payment_intent_id: str) -> None:
+        """Deja constancia de un cobro que llego tarde y se reembolso entero.
+
+        La compra sigue cerrada (`EXPIRED`/`FAILED`) y no ocupa plaza: el contacto
+        no se cedio, asi que no es el reembolso de 4.6. Guardar el PaymentIntent es
+        lo que permite encontrar ese cobro si el profesional reclama.
+        """
+        if self.status not in {PurchaseStatus.EXPIRED, PurchaseStatus.FAILED}:
+            raise PurchaseNotPayableError(
+                f"Solo una compra cerrada sin pagar admite este reembolso ({self.status.value})"
+            )
+        self.stripe_payment_intent_id = payment_intent_id
+
     def mark_refunded(self) -> None:
+        """Idempotente: la pasarela emite un evento por cada reembolso del mismo cobro."""
+        if self.status is PurchaseStatus.REFUNDED:
+            return
         if self.status is not PurchaseStatus.PAID:
             raise PurchaseNotPayableError("Solo se puede reembolsar una compra pagada")
         self.status = PurchaseStatus.REFUNDED

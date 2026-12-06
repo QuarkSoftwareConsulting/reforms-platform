@@ -523,7 +523,7 @@ def world() -> World:
         users=InMemoryUserRepository(uow=uow),
         categories=InMemoryCategoryRepository(),
         postal_codes=InMemoryPostalCodeRepository(POSTAL_CODES),
-        processed_events=InMemoryProcessedEventRepository(),
+        processed_events=InMemoryProcessedEventRepository(uow=uow),
         accounts=InMemoryProfessionalAccountRepository(uow=uow),
         ledger=InMemoryCreditLedgerRepository(),
         subscription_prices=InMemorySubscriptionPriceRepository(),

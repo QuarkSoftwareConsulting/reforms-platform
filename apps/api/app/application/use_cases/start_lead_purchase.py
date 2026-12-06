@@ -62,6 +62,15 @@ class StartLeadPurchase:
     uow: UnitOfWork
     web_base_url: str
     reservation_ttl_minutes: int = 30
+    """Lo que dura la sesion de pago en la pasarela."""
+    reservation_grace_minutes: int = 5
+    """Lo que la reserva sobrevive a la sesion de pago (issue #63).
+
+    La sesion se crea despues de reservar y la pasarela la cierra con algo de retraso:
+    si la reserva caducara a la vez, un pago en los ultimos segundos llegaria con la
+    plaza ya cedida y habria que reembolsarlo. El margen solo retiene la plaza si el
+    evento de caducidad de la pasarela no llega: cuando llega, la libera en el acto.
+    """
     enforce_category_match: bool = True
 
     async def execute(
@@ -75,7 +84,9 @@ class StartLeadPurchase:
         professional.assert_can_purchase()
 
         now = self.clock.now()
-        reserved_until = now + timedelta(minutes=self.reservation_ttl_minutes)
+        reserved_until = now + timedelta(
+            minutes=self.reservation_ttl_minutes + self.reservation_grace_minutes
+        )
 
         # Comprobacion temprana, sin bloqueo: evita tomar el lock del lead para
         # alguien que de todos modos no puede comprar. Se repite bajo bloqueo.

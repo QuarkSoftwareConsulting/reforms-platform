@@ -691,6 +691,58 @@ class TestWebhookSecurity:
         detail = (await api.get(f"/leads/{created['id']}", headers=pro_auth)).json()
         assert detail["lead"]["remaining_slots"] == 4, "solo se debe contar una venta"
 
+    async def test_payment_on_a_closed_purchase_is_refunded_not_rejected_forever(
+        self,
+        api: AsyncClient,
+        carpentry_category: Category,
+        pro_auth: dict[str, str],
+        fake_gateway: FakePaymentGateway,
+    ) -> None:
+        """Issue #63: un cobro sobre una compra cerrada respondia 409 en cada reintento.
+
+        Con la BD real: si el reembolso falla, el rollback deshace tambien el registro
+        del evento y el reintento de la pasarela lo procesa de verdad.
+        """
+        created = await publish_lead(api, carpentry_category)
+        await create_profile(api, carpentry_category, pro_auth)
+        purchase = (await api.post(f"/leads/{created['id']}/purchase", headers=pro_auth)).json()
+        purchase_id = UUID(purchase["purchase_id"])
+        headers = {"Stripe-Signature": VALID_SIGNATURE}
+
+        expired = await api.post(
+            "/webhooks/stripe",
+            content=FakePaymentGateway.event_payload(
+                event_id="evt_expired",
+                event_type=PaymentEventType.CHECKOUT_EXPIRED,
+                purchase_id=purchase_id,
+            ),
+            headers=headers,
+        )
+        assert expired.status_code == 200, expired.text
+
+        late_payment = FakePaymentGateway.event_payload(
+            event_id="evt_late",
+            event_type=PaymentEventType.CHECKOUT_COMPLETED,
+            purchase_id=purchase_id,
+        )
+        fake_gateway.fail_on_refund = True
+        failed = await api.post("/webhooks/stripe", content=late_payment, headers=headers)
+        assert failed.status_code == 503, failed.text
+
+        fake_gateway.fail_on_refund = False
+        retried = await api.post("/webhooks/stripe", content=late_payment, headers=headers)
+        assert retried.status_code == 200, retried.text
+        assert retried.json()["duplicate"] is False
+        again = await api.post("/webhooks/stripe", content=late_payment, headers=headers)
+        assert again.json()["duplicate"] is True
+
+        assert fake_gateway.payment_refunds == {
+            f"late-payment-refund-{purchase_id}": "pi_test_0001"
+        }
+        detail = (await api.get(f"/leads/{created['id']}", headers=pro_auth)).json()
+        assert detail["is_unlocked"] is False
+        assert detail["lead"]["remaining_slots"] == 5
+
     async def test_irrelevant_event_is_acknowledged_but_not_handled(self, api: AsyncClient) -> None:
         response = await api.post(
             "/webhooks/stripe",

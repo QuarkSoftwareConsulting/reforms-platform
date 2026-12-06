@@ -80,6 +80,12 @@ código (o volver a hablarlo con el cliente).
 - **5 profesionales por lead** como máximo. Los leads creados antes conservan 3, porque su
   cliente consintió ceder los datos a un máximo de 3.
 - Un lead agotado sigue visible como "Cerrado", sin botón de compra.
+- **Cobro que llega tarde** (decidido 2026-12-05, issue #63): si el pago entra cuando la
+  compra ya no guarda plaza (rechazo cerrado, reserva caducada), se **reembolsa entero** y
+  la compra no se reactiva, aunque quede plaza. Un rechazo de tarjeta ya no cierra la
+  compra: el profesional reintenta en la misma sesión de Stripe. Pendiente para otro
+  ticket: avisar al profesional del reembolso (hoy solo el recibo de Stripe y el log
+  `pago_tardio_reembolsado`).
 
 ---
 

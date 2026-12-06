@@ -48,6 +48,8 @@ class FakePaymentGateway(PaymentPort):
         self.live_subscription_customers: set[str] = set()
         self.fail_on_live_check = False
         self.fail_on_refund = False
+        # Reembolsos de compras de contacto: clave de idempotencia -> PaymentIntent.
+        self.payment_refunds: dict[str, str] = {}
         # De quien es cada cargo, para las devoluciones (la disputa no lo trae).
         self.charge_owners: dict[str, ChargeOwner] = {}
         self.fail_on_describe = False
@@ -164,6 +166,12 @@ class FakePaymentGateway(PaymentPort):
         if self.fail_on_refund:
             raise PaymentGatewayError("La pasarela no responde")
         self.refunds.setdefault(idempotency_key, invoice_id)
+
+    async def refund_payment(self, *, payment_intent_id: str, idempotency_key: str) -> None:
+        await asyncio.sleep(0)
+        if self.fail_on_refund:
+            raise PaymentGatewayError("La pasarela no responde")
+        self.payment_refunds.setdefault(idempotency_key, payment_intent_id)
 
     async def cancel_subscription(self, subscription_id: str) -> None:
         await asyncio.sleep(0)
