@@ -186,9 +186,9 @@ class SqlAlchemyPurchaseRepository(PurchaseRepositoryPort):
     async def daily_paid(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         return await daily_counts(
             self._session,
-            # Una compra `paid` sin `paid_at` (escrita fuera de la app) desapareceria de
-            # la grafica aunque cuente en el total: se fecha entonces por su creacion.
-            at=func.coalesce(LeadPurchaseRow.paid_at, LeadPurchaseRow.created_at),
+            # `ck_lead_purchases_paid_has_paid_at` garantiza que toda compra pagada tiene
+            # fecha, asi que cada una del total cae en algun dia de la serie.
+            at=LeadPurchaseRow.paid_at,
             start=start,
             end=end,
             tz=tz,

@@ -55,6 +55,11 @@ class PurchaseStatus(StrEnum):
         """Solo un pago confirmado da acceso a los datos del cliente."""
         return self is PurchaseStatus.PAID
 
+    @property
+    def requires_paid_at(self) -> bool:
+        """Estados en los que el pago se cobro y tiene fecha (reembolsar no la borra)."""
+        return self in {PurchaseStatus.PAID, PurchaseStatus.REFUNDED}
+
 
 class SubscriptionStatus(StrEnum):
     """Estado de la recarga mensual que mantiene activa la cuenta del profesional."""

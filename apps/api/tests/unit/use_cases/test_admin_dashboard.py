@@ -170,21 +170,21 @@ class TestMetricsTimeseries:
         assert mar.topups == 1
         assert mar.topup_revenue_by_currency == {"EUR": 1800}
 
-    async def test_paid_purchase_without_paid_at_counts_on_its_creation_day(
+    async def test_every_paid_purchase_of_the_total_shows_in_the_series(
         self, world: World, carpentry
     ) -> None:
-        # Una compra `paid` escrita fuera de la app puede no traer `paid_at`: cuenta en el
-        # total del Resumen, asi que tambien debe salir en la grafica.
+        # El total del Resumen y la grafica deben cuadrar (#45): toda compra pagada tiene
+        # `paid_at` (dominio y `ck_lead_purchases_paid_has_paid_at`), asi que cae en un dia.
         lead = make_lead(category_id=carpentry.id)
         world.leads.items[lead.id] = lead
-        orphan = make_purchase(
+        paid = make_purchase(
             lead_id=lead.id,
             status=PurchaseStatus.PAID,
             price=Money(4600, "EUR"),
-            paid_at=None,
-            created_at=NOW,
+            created_at=NOW - timedelta(days=1),
+            paid_at=NOW,
         )
-        world.purchases.items[orphan.id] = orphan
+        world.purchases.items[paid.id] = paid
 
         result = await world.metrics_timeseries.execute(start=None, end=None)
         metrics = await world.admin_metrics.execute()
