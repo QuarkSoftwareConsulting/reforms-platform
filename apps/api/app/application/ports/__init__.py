@@ -1,4 +1,7 @@
+from app.application.ports.auth_action_link_port import AuthActionLink, AuthActionLinkPort
 from app.application.ports.clock_port import ClockPort
+from app.application.ports.email_port import EmailMessage, EmailPort
+from app.application.ports.email_template_port import EmailTemplatePort, RenderedEmail
 from app.application.ports.id_generator_port import IdGeneratorPort
 from app.application.ports.payment_port import (
     BillingDetails,
@@ -46,6 +49,8 @@ __all__ = [
     "AdminLeadFilters",
     "AdminPurchaseFilters",
     "AdminUserFilters",
+    "AuthActionLink",
+    "AuthActionLinkPort",
     "AuthenticatedIdentity",
     "BillingDetails",
     "CategoryRepositoryPort",
@@ -56,6 +61,9 @@ __all__ = [
     "CreditLedgerRepositoryPort",
     "CustomerRequest",
     "DailyCount",
+    "EmailMessage",
+    "EmailPort",
+    "EmailTemplatePort",
     "FeatureFlagRepositoryPort",
     "IdGeneratorPort",
     "InvoiceRepositoryPort",
@@ -78,6 +86,7 @@ __all__ = [
     "PurchaseRepositoryPort",
     "PurchaseReviewRepositoryPort",
     "RateLimiterPort",
+    "RenderedEmail",
     "StoragePort",
     "SubscriptionCheckoutRequest",
     "SubscriptionPriceRepositoryPort",

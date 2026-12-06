@@ -1,0 +1,11 @@
+{% extends "es/_base.html" %}
+{% from "es/_components.html" import button, card %}
+{% block title %}Prueba de envío{% endblock %}
+{% block preheader %}Comprobamos que los avisos de Voy a Reformar llegan a tu bandeja de entrada.{% endblock %}
+{% block heading %}Correo de prueba{% endblock %}
+{% block content %}
+<p style="margin:0 0 14px;">Hola, {{ name }}.</p>
+<p style="margin:0 0 20px;">Este es un correo de prueba para comprobar que los avisos de Voy a Reformar llegan a la bandeja de entrada.</p>
+{{ card([{"title": "Remitente verificado", "detail": "SPF, DKIM y DMARC"}, {"title": "Formato", "detail": "Texto y HTML"}]) }}
+{% endblock %}
+{% block action %}{{ button(brand.web_url, "Ir a Voy a Reformar") }}{% endblock %}

@@ -26,6 +26,11 @@ from app.application.use_cases.admin_pricing import (
 )
 from app.application.use_cases.apply_chargeback import ApplyChargeback
 from app.application.use_cases.apply_subscription_event import ApplySubscriptionEvent
+from app.application.use_cases.auth_emails import (
+    AuthEmailLimits,
+    RequestPasswordReset,
+    SendEmailVerification,
+)
 from app.application.use_cases.create_lead import CreateLead
 from app.application.use_cases.credit_ledger import CreditLedgerService
 from app.application.use_cases.feature_flags import ListFeatureFlags
@@ -83,6 +88,7 @@ __all__ = [
     "ApplyChargeback",
     "ApplySubscriptionEvent",
     "ApproveProfessional",
+    "AuthEmailLimits",
     "ChangeLeadAvailability",
     "ChangeUserRole",
     "CreateCategory",
@@ -122,8 +128,10 @@ __all__ = [
     "ReleaseExpiredReservations",
     "RemoveProfessionalDocument",
     "RequestCatalogImageUpload",
+    "RequestPasswordReset",
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
+    "SendEmailVerification",
     "SetLeadPrice",
     "SetSubscriptionPrice",
     "StartLeadPurchase",

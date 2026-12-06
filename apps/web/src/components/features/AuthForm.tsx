@@ -138,6 +138,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               </button>
             }
           />
+          {!isRegister && (
+            <p className="text-right text-sm">
+              <Link
+                href={path(locale, "forgotPassword")}
+                className="font-semibold text-brand hover:underline"
+              >
+                {t("forgotLink")}
+              </Link>
+            </p>
+          )}
           <Button type="submit" size="lg" fullWidth loading={submitting}>
             {isRegister ? t("submitRegister") : t("submitLogin")}
           </Button>

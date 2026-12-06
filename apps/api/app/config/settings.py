@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     # sin codigo; "console" escribe el codigo en el log (solo desarrollo); "twilio"
     # envia el SMS con Twilio Verify.
     phone_verification_backend: Literal["disabled", "console", "twilio"] = "disabled"
+    # Correo transaccional: "disabled" no envia nada; "console" lo escribe en el log (solo
+    # desarrollo); "sendgrid" lo envia con SendGrid.
+    email_backend: Literal["disabled", "console", "sendgrid"] = "disabled"
+    # Tope de correos de cuenta (restablecer contrasena) por IP y hora.
+    auth_email_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
     # Tope de SMS por IP y hora, contra el "SMS pumping". Holgado para una oficina o
     # una red movil con NAT compartido; el proveedor limita ademas por telefono.
     phone_verification_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
@@ -71,6 +76,14 @@ class Settings(BaseSettings):
     twilio_api_key_sid: str = ""
     twilio_api_key_secret: str = ""
     twilio_verify_service_sid: str = ""
+
+    # ------------------------------- SendGrid ----------------------------
+    # API key con permiso solo de Mail Send. En produccion viene de Secret Manager.
+    sendgrid_api_key: str = ""
+    # Remitente (dominio verificado en Sender Authentication) y direccion de respuesta.
+    email_from_address: str = ""
+    email_from_name: str = "Voy a Reformar"
+    email_reply_to: str = ""
 
     # ------------------------------- Firebase ----------------------------
     firebase_project_id: str = ""
@@ -140,6 +153,22 @@ class Settings(BaseSettings):
                 raise ValueError("TWILIO_API_KEY_SECRET es obligatorio con Twilio")
             if not self.twilio_verify_service_sid.strip().startswith("VA"):
                 raise ValueError("TWILIO_VERIFY_SERVICE_SID (VA...) es obligatorio con Twilio")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_email(self) -> Settings:
+        if self.email_backend == "console" and self.environment not in {"development", "test"}:
+            raise ValueError(
+                "EMAIL_BACKEND=console no envia nada: solo se permite en development y test"
+            )
+        if self.email_backend == "sendgrid":
+            # Mejor no arrancar que descubrirlo cuando falle el primer aviso.
+            if _is_unset(self.sendgrid_api_key) or not self.sendgrid_api_key.strip().startswith(
+                "SG."
+            ):
+                raise ValueError("SENDGRID_API_KEY (SG...) es obligatorio con SendGrid")
+            if "@" not in self.email_from_address:
+                raise ValueError("EMAIL_FROM_ADDRESS es obligatorio con SendGrid")
         return self
 
     @field_validator("log_level")

@@ -9,7 +9,7 @@ es mas facil de leer y de sustituir en los tests.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Annotated
 
@@ -17,8 +17,11 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.application.ports import (
+    AuthActionLinkPort,
     AuthenticatedIdentity,
     ClockPort,
+    EmailPort,
+    EmailTemplatePort,
     IdGeneratorPort,
     PaymentPort,
     PhoneVerificationPort,
@@ -31,6 +34,7 @@ from app.application.use_cases import (
     ApplyChargeback,
     ApplySubscriptionEvent,
     ApproveProfessional,
+    AuthEmailLimits,
     ChangeLeadAvailability,
     ChangeUserRole,
     CreateCategory,
@@ -68,8 +72,10 @@ from app.application.use_cases import (
     ReleaseExpiredReservations,
     RemoveProfessionalDocument,
     RequestCatalogImageUpload,
+    RequestPasswordReset,
     RequestPhotoUpload,
     RequestProfessionalUpload,
+    SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
     StartLeadPurchase,
@@ -102,6 +108,11 @@ from app.infrastructure.adapters.db.repositories import (
     SqlAlchemyUserRepository,
 )
 from app.infrastructure.adapters.db.session import SqlAlchemyUnitOfWork
+from app.infrastructure.adapters.email import (
+    ConsoleEmailSender,
+    JinjaEmailTemplates,
+    SendGridEmailSender,
+)
 from app.infrastructure.adapters.sms import ConsolePhoneVerifier, TwilioPhoneVerifier
 from app.infrastructure.adapters.storage.gcs_adapter import GCSStorage
 from app.infrastructure.adapters.storage.s3_adapter import S3Storage
@@ -154,6 +165,20 @@ def create_phone_verifier(settings: Settings, clock: ClockPort) -> PhoneVerifica
     return None
 
 
+def create_email_sender(settings: Settings) -> EmailPort | None:
+    """`None` desactiva el correo: quien notifica se salta el envio."""
+    if settings.email_backend == "console":
+        return ConsoleEmailSender()
+    if settings.email_backend == "sendgrid":
+        return SendGridEmailSender(
+            api_key=settings.sendgrid_api_key.strip(),
+            from_email=settings.email_from_address.strip(),
+            from_name=settings.email_from_name.strip(),
+            reply_to=settings.email_reply_to.strip(),
+        )
+    return None
+
+
 @dataclass(slots=True)
 class Infrastructure:
     """Recursos de proceso: se crean al arrancar y se comparten entre peticiones."""
@@ -168,8 +193,18 @@ class Infrastructure:
     ids: IdGeneratorPort
     # De proceso: el adaptador de consola guarda los codigos en memoria.
     phone_verifier: PhoneVerificationPort | None = None
+    email_sender: EmailPort | None = None
+    auth_links: AuthActionLinkPort | None = None
+    # Sin estado ni red: se comparte entre peticiones y los tests usan el real.
+    email_templates: EmailTemplatePort = field(default_factory=JinjaEmailTemplates)
     document_storage: StoragePort | None = None
     """Bucket privado. `None` solo en tests que no tocan documentos."""
+
+    @property
+    def auth_action_links(self) -> AuthActionLinkPort:
+        if self.auth_links is None:
+            raise RuntimeError("Falta configurar el proveedor de enlaces de cuenta")
+        return self.auth_links
 
     @property
     def documents(self) -> StoragePort:
@@ -264,6 +299,33 @@ class RequestContainer:
             max_purchases=self.infra.settings.lead_max_purchases,
             service_area=ServiceArea.from_prefixes(self.infra.settings.covered_postal_prefixes),
             phone_verifier=self.infra.phone_verifier,
+        )
+
+    @property
+    def _auth_email_limits(self) -> AuthEmailLimits:
+        return AuthEmailLimits(
+            limiter=SqlAlchemyRateLimiter(self.session), clock=self.infra.clock, uow=self.uow
+        )
+
+    @property
+    def request_password_reset(self) -> RequestPasswordReset:
+        return RequestPasswordReset(
+            links=self.infra.auth_action_links,
+            sender=self.infra.email_sender,
+            templates=self.infra.email_templates,
+            limits=self._auth_email_limits,
+            web_url=self.infra.settings.public_web_url,
+            per_origin_hourly=self.infra.settings.auth_email_per_ip_hourly,
+        )
+
+    @property
+    def send_email_verification(self) -> SendEmailVerification:
+        return SendEmailVerification(
+            links=self.infra.auth_action_links,
+            sender=self.infra.email_sender,
+            templates=self.infra.email_templates,
+            limits=self._auth_email_limits,
+            web_url=self.infra.settings.public_web_url,
         )
 
     @property
