@@ -28,6 +28,7 @@ from app.application.use_cases import (
     CreditLedgerService,
     DeleteCategory,
     DeleteService,
+    DeliverPasswordReset,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -123,6 +124,7 @@ TOPUP = Money(1800, "EUR")
 ADMIN_TOPUP_PRICE_ID = "price_admin_topup"
 SMS_PER_ORIGIN = 3
 AUTH_EMAIL_PER_ORIGIN = 3
+AUTH_EMAIL_PER_RECIPIENT = 2
 
 POSTAL_CODES = [
     PostalCodeInfo(PostalCode("28001"), "Madrid", "Madrid", MADRID),
@@ -172,6 +174,7 @@ class World:
     create_lead_with_sms: CreateLead = field(init=False)
     start_phone_verification: StartPhoneVerification = field(init=False)
     request_password_reset: RequestPasswordReset = field(init=False)
+    deliver_password_reset: DeliverPasswordReset = field(init=False)
     send_email_verification: SendEmailVerification = field(init=False)
     submit_for_review: SubmitForReview = field(init=False)
     approve_professional: ApproveProfessional = field(init=False)
@@ -273,12 +276,16 @@ class World:
         )
         templates = JinjaEmailTemplates(public_web_url=WEB_URL)
         self.request_password_reset = RequestPasswordReset(
+            limiter=auth_email_limits,
+            sender=self.email_sender,
+            per_origin_hourly=AUTH_EMAIL_PER_ORIGIN,
+            per_recipient_hourly=AUTH_EMAIL_PER_RECIPIENT,
+        )
+        self.deliver_password_reset = DeliverPasswordReset(
             links=self.auth_links,
             sender=self.email_sender,
             templates=templates,
-            limits=auth_email_limits,
             web_url=WEB_URL,
-            per_origin_hourly=AUTH_EMAIL_PER_ORIGIN,
         )
         self.send_email_verification = SendEmailVerification(
             links=self.auth_links,

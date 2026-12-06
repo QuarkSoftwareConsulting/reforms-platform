@@ -23,6 +23,9 @@ class TestPaymentSecrets:
         values = {
             "environment": "production",
             "public_web_url": "https://voyareformar.example",
+            "email_backend": "sendgrid",
+            "sendgrid_api_key": "SG.test-key-not-real",
+            "email_from_address": "avisos@example.com",
             "stripe_secret_key": "sk_live_realkey123456",
             "stripe_webhook_secret": "whsec_realsecret123456",
             "firebase_project_id": "reforma-hub",
@@ -88,9 +91,41 @@ class TestPublicWebUrl:
 
     def test_staging_accepts_its_own_https_domain(self) -> None:
         Settings(
-            environment="staging", public_web_url="https://staging.voyareformar.example"
+            environment="staging",
+            public_web_url="https://staging.voyareformar.example",
+            email_backend="sendgrid",
+            sendgrid_api_key="SG.test-key-not-real",
+            email_from_address="avisos@example.com",
         ).assert_production_ready()
 
     @pytest.mark.parametrize("environment", ["development", "test"])
     def test_local_environments_keep_localhost(self, environment: str) -> None:
         Settings(environment=environment).assert_production_ready()
+
+
+class TestEmailBackend:
+    """Sin correo activo, restablecer la contrasena dice "enviado" y no llega nada."""
+
+    @pytest.mark.parametrize("environment", ["staging", "production"])
+    def test_disabled_is_refused_in_staging_and_production(self, environment: str) -> None:
+        # Explicito: un `.env` local con SendGrid no puede cambiar lo que prueba este test.
+        settings = Settings(
+            environment=environment,
+            public_web_url="https://voyareformar.example",
+            email_backend="disabled",
+        )
+        with pytest.raises(RuntimeError, match="EMAIL_BACKEND"):
+            settings.assert_production_ready()
+
+    def test_staging_accepts_sendgrid(self) -> None:
+        Settings(
+            environment="staging",
+            public_web_url="https://staging.voyareformar.example",
+            email_backend="sendgrid",
+            sendgrid_api_key="SG.test-key-not-real",
+            email_from_address="avisos@example.com",
+        ).assert_production_ready()
+
+    @pytest.mark.parametrize("environment", ["development", "test"])
+    def test_local_environments_may_leave_it_disabled(self, environment: str) -> None:
+        Settings(environment=environment, email_backend="disabled").assert_production_ready()

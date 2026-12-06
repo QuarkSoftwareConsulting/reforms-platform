@@ -28,6 +28,8 @@ from app.application.use_cases.apply_chargeback import ApplyChargeback
 from app.application.use_cases.apply_subscription_event import ApplySubscriptionEvent
 from app.application.use_cases.auth_emails import (
     AuthEmailLimits,
+    DeliverPasswordReset,
+    PasswordResetRequest,
     RequestPasswordReset,
     SendEmailVerification,
 )
@@ -97,6 +99,7 @@ __all__ = [
     "CreditLedgerService",
     "DeleteCategory",
     "DeleteService",
+    "DeliverPasswordReset",
     "GetAdminMetrics",
     "GetCategoryForAdmin",
     "GetLandingServiceImage",
@@ -122,6 +125,7 @@ __all__ = [
     "MarkPurchaseForReview",
     "OpenBillingPortal",
     "OriginLimit",
+    "PasswordResetRequest",
     "PaymentEventOutcome",
     "PhoneVerificationStart",
     "RejectProfessional",

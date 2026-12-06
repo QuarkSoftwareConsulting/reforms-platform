@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
 from app.infrastructure.api.dependencies import ContainerDep, IdentityDep
 from app.infrastructure.api.middlewares.request_context import client_ip, rate_limit_origin
@@ -17,16 +17,24 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     summary="Enviar el correo para restablecer la contrasena",
 )
 async def request_password_reset(
-    payload: PasswordResetIn, request: Request, container: ContainerDep
+    payload: PasswordResetIn,
+    request: Request,
+    background: BackgroundTasks,
+    container: ContainerDep,
 ) -> Response:
-    """Publico y con la misma respuesta exista o no la cuenta (no revela quien tiene una).
+    """Publico y con la misma respuesta, y en el mismo tiempo, exista o no la cuenta.
 
-    La IP sale del servidor, no del cuerpo (AGENTS.md 4.5).
+    Aqui solo se valida y se cuenta (igual de rapido para todos); pedir el codigo a
+    Firebase, renderizar y enviar va en segundo plano. Si esa parte esperara dentro de la
+    peticion, su duracion delataria que la cuenta existe. La IP sale del servidor, no del
+    cuerpo (AGENTS.md 4.5).
     """
     ip = client_ip(request, container.infra.settings.trusted_proxy_hops)
-    await container.request_password_reset.execute(
+    pending = await container.request_password_reset.execute(
         payload.email, locale=payload.locale, origin=rate_limit_origin(ip)
     )
+    if pending is not None:
+        background.add_task(container.deliver_password_reset.execute, pending)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

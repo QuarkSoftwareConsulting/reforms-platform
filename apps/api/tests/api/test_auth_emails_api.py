@@ -22,6 +22,22 @@ async def test_password_reset_answers_204_whether_or_not_the_account_exists(
     assert [m.to.value for m in fake_email_sender.sent] == ["ana@example.com"]
 
 
+async def test_password_reset_stops_sending_after_the_recipient_limit_but_answers_the_same(
+    api: AsyncClient, fake_auth_links: FakeAuthActionLinks, fake_email_sender: FakeEmailSender
+) -> None:
+    fake_auth_links.accounts.add("ana@example.com")
+
+    # El limite por destinatario es 3 por hora: la cuarta peticion responde igual (204),
+    # sin error que delate nada, pero ya no envia.
+    statuses = [
+        (await api.post("/auth/password-reset", json={"email": "ana@example.com"})).status_code
+        for _ in range(4)
+    ]
+
+    assert statuses == [204, 204, 204, 204]
+    assert len(fake_email_sender.sent) == 3
+
+
 async def test_password_reset_rejects_a_malformed_email_with_its_own_code(
     api: AsyncClient,
 ) -> None:

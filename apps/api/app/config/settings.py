@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     email_backend: Literal["disabled", "console", "sendgrid"] = "disabled"
     # Tope de correos de cuenta (restablecer contrasena) por IP y hora.
     auth_email_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
+    # Y por destinatario: sin esto, quien rota de IP inunda el buzon de otra persona y daña
+    # la reputacion del remitente. Al superarlo se responde igual (204), sin enviar.
+    auth_email_per_recipient_hourly: int = Field(default=3, ge=1, le=100)
     # Tope de SMS por IP y hora, contra el "SMS pumping". Holgado para una oficina o
     # una red movil con NAT compartido; el proveedor limita ademas por telefono.
     phone_verification_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
@@ -224,6 +227,18 @@ class Settings(BaseSettings):
                 f"{self.environment} (ahora: {self.public_web_url!r})"
             )
 
+    def _assert_email_backend(self) -> None:
+        """En staging y produccion el correo tiene que estar activo.
+
+        Con `disabled`, restablecer la contrasena responde "enviado" y no llega nada: el
+        usuario se queda sin poder entrar y sin pista de por que. Mejor no arrancar.
+        """
+        if self.environment in {"staging", "production"} and self.email_backend == "disabled":
+            raise RuntimeError(
+                f"EMAIL_BACKEND no puede ser 'disabled' en {self.environment}: "
+                "usa 'sendgrid' (con SENDGRID_API_KEY y EMAIL_FROM_ADDRESS)"
+            )
+
     def assert_production_ready(self) -> None:
         """Falla al arrancar si falta un secreto imprescindible en produccion.
 
@@ -231,6 +246,7 @@ class Settings(BaseSettings):
         confirmar o tokens que no se pueden verificar.
         """
         self._assert_public_web_url()
+        self._assert_email_backend()
         if not self.is_production:
             return
         missing = self.unconfigured_payment_secrets()

@@ -43,6 +43,7 @@ from app.application.use_cases import (
     CreditLedgerService,
     DeleteCategory,
     DeleteService,
+    DeliverPasswordReset,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -310,12 +311,20 @@ class RequestContainer:
     @property
     def request_password_reset(self) -> RequestPasswordReset:
         return RequestPasswordReset(
+            limiter=self._auth_email_limits,
+            sender=self.infra.email_sender,
+            per_origin_hourly=self.infra.settings.auth_email_per_ip_hourly,
+            per_recipient_hourly=self.infra.settings.auth_email_per_recipient_hourly,
+        )
+
+    @property
+    def deliver_password_reset(self) -> DeliverPasswordReset:
+        # Sin sesion de BD: corre despues de responder, cuando la de la peticion ya se cerro.
+        return DeliverPasswordReset(
             links=self.infra.auth_action_links,
             sender=self.infra.email_sender,
             templates=self.infra.email_templates,
-            limits=self._auth_email_limits,
             web_url=self.infra.settings.public_web_url,
-            per_origin_hourly=self.infra.settings.auth_email_per_ip_hourly,
         )
 
     @property
