@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
 
+    # ------------------------------- Jobs internos -----------------------
+    # Secreto de `X-Cron-Token` para los endpoints /internal/jobs/*. Vacio = esos
+    # endpoints responden 404 (apagados).
+    cron_token: str = ""
+
     # ------------------------------- Twilio ------------------------------
     # API Key (SID `SK...` + secreto) y el servicio de Verify (`VA...`).
     twilio_api_key_sid: str = ""

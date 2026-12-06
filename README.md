@@ -293,6 +293,24 @@ validara solo al confirmar el pago, N profesionales podrían pagar a la vez por 
 bloquee el lead para siempre; lo limpian el evento `checkout.session.expired` y el job
 `release_reservations`.
 
+**Programar la liberación de reservas.** Stripe emite `checkout.session.expired`, pero
+puede tardar o no llegar, así que el job `release_reservations` es la red de seguridad.
+Hay dos formas de lanzarlo, ambas con el mismo caso de uso; ejecútalo **cada 10 minutos**:
+
+- Por HTTP (Cloud Scheduler): define `CRON_TOKEN` (`openssl rand -hex 32`) en el servicio y
+  programa una petición `POST https://<api>/api/v1/internal/jobs/release-reservations` con la
+  cabecera `X-Cron-Token: <CRON_TOKEN>` y la frecuencia `*/10 * * * *`. Responde
+  `{"released": N}`; `401` si el token falta o es incorrecto y `404` si `CRON_TOKEN` no
+  está configurado (endpoint apagado).
+  ```bash
+  gcloud scheduler jobs create http release-reservations \
+    --schedule="*/10 * * * *" --http-method=POST \
+    --uri="https://<api>/api/v1/internal/jobs/release-reservations" \
+    --headers="X-Cron-Token=<CRON_TOKEN>"
+  ```
+- Por comando (cron del servidor o Cloud Run Job):
+  `*/10 * * * * cd apps/api && uv run python -m app.jobs.release_reservations`.
+
 **El contacto se desbloquea solo con el webhook.** Volver de la pasarela al frontend no
 desbloquea nada: la confirmación tiene que venir firmada por Stripe. `processed_payment_events`
 hace de cerrojo de idempotencia (clave primaria + `ON CONFLICT DO NOTHING`), así que

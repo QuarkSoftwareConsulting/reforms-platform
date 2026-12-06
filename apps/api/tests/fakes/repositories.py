@@ -347,6 +347,21 @@ class InMemoryPurchaseRepository(PurchaseRepositoryPort):
             None,
         )
 
+    async def find_expired_reservation_for_lead_and_professional(
+        self, lead_id: UUID, professional_id: UUID, *, now: datetime
+    ) -> Purchase | None:
+        await _round_trip()
+        return next(
+            (
+                p
+                for p in self.items.values()
+                if p.lead_id == lead_id
+                and p.professional_id == professional_id
+                and p.is_reservation_expired(now)
+            ),
+            None,
+        )
+
     async def list_for_professional(
         self, professional_id: UUID, *, limit: int = 50, offset: int = 0
     ) -> list[Purchase]:

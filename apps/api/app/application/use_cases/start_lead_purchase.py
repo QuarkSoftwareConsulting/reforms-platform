@@ -107,6 +107,18 @@ class StartLeadPurchase:
             # el admin lo cambie mientras el profesional completa el checkout.
             price = lead.sale_price(suggested=category.suggested_lead_price)
 
+            # Una reserva propia vencida sigue en `reserved` hasta que el webhook o el
+            # job la cierren, y el indice unico parcial la cuenta: sin cerrarla aqui, la
+            # nueva reserva da un 500 (issue #62). Se cierra dentro del bloqueo del lead
+            # y devuelve el saldo en la misma transaccion (orden: lead y luego cuenta).
+            stale = await self.purchases.find_expired_reservation_for_lead_and_professional(
+                lead_id, professional_id, now=now
+            )
+            if stale is not None:
+                stale.mark_expired()
+                await self.purchases.update(stale)
+                await self.credit.return_reserved_credit(stale, now=now)
+
             existing = await self.purchases.find_active_for_lead_and_professional(
                 lead_id, professional_id, now=now
             )

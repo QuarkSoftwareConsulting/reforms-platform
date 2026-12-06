@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -241,6 +242,59 @@ class TestPartialUniqueIndex:
         )
         await session.commit()
         assert retry.status is PurchaseStatus.RESERVED
+
+
+class TestOwnExpiredReservation:
+    async def test_retry_closes_the_expired_reservation_and_returns_its_credit(
+        self, session: AsyncSession, carpentry: Category, engine: AsyncEngine
+    ) -> None:
+        """Issue #62: la reserva vencida seguia en `reserved` y el indice unico daba 500."""
+        professional = await add_professional(session, carpentry, balance_cents=300)
+        lead = await SqlAlchemyLeadRepository(session).add(make_lead(category_id=carpentry.id))
+        await session.commit()
+        clock = FakeClock(datetime(2026, 3, 1, 12, 0, tzinfo=UTC))
+        gateway = FakePaymentGateway()
+
+        # Compra parcial con saldo: 300 de saldo contra el precio del lead.
+        first = await purchase_use_case(session, clock, gateway).execute(
+            lead_id=lead.id, professional_id=professional.id
+        )
+        purchases = SqlAlchemyPurchaseRepository(session)
+        stored = await purchases.get(first.purchase_id)
+        assert stored is not None
+        assert stored.credit_applied is not None
+        spent = stored.credit_applied.amount_cents
+        assert spent > 0
+
+        clock.advance(minutes=36)
+        second = await purchase_use_case(session, clock, gateway).execute(
+            lead_id=lead.id, professional_id=professional.id
+        )
+
+        session.expire_all()
+        old = await purchases.get(first.purchase_id)
+        new = await purchases.get(second.purchase_id)
+        assert old is not None
+        assert old.status is PurchaseStatus.EXPIRED
+        assert new is not None
+        assert new.status is PurchaseStatus.RESERVED
+        account = await SqlAlchemyProfessionalAccountRepository(session).get(professional.id)
+        assert account is not None
+        # El saldo de la reserva vencida volvio (SPEND_REVERSAL) y se gasto de nuevo.
+        respent = new.credit_applied.amount_cents if new.credit_applied else 0
+        assert account.balance.amount_cents == 300 - respent
+        async with engine.connect() as conn:
+            kinds = (
+                (
+                    await conn.execute(
+                        text("SELECT kind::text FROM credit_entries WHERE source_ref = :ref"),
+                        {"ref": str(first.purchase_id)},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        assert "spend_reversal" in kinds
 
 
 class TestSlotCounting:
