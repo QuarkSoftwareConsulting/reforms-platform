@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { Container } from "@/components/ui/Container";
 import { splitBrand } from "@/helpers/brand";
-import { ISOTYPE_PATH } from "@/helpers/site";
+import { CLAIMS_EMAIL, ISOTYPE_PATH } from "@/helpers/site";
 import { path, type AppLocale } from "@/i18n/routing";
 
 /**
@@ -19,6 +19,7 @@ export async function SiteFooter() {
   const t = await getTranslations("footer");
   const tCommon = await getTranslations("common");
   const tNav = await getTranslations("nav");
+  const tPolicy = await getTranslations("guaranteesPolicy");
 
   const { lead, tail } = splitBrand(tCommon("appName"));
 
@@ -27,6 +28,8 @@ export async function SiteFooter() {
     { href: path(locale, "register"), label: tNav("register") },
     { href: `${path(locale, "home") || "/"}#como-validamos`, label: tNav("howWeValidate") },
     { href: `${path(locale, "home") || "/"}#precios`, label: tNav("pricing") },
+    { href: path(locale, "guaranteesPolicy"), label: tPolicy("title") },
+    { href: `mailto:${CLAIMS_EMAIL}`, label: t("claims") },
   ];
 
   return (

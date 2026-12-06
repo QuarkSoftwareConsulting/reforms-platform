@@ -19,6 +19,7 @@ export function isAppLocale(value: string): value is AppLocale {
 export const routes = {
   home: "",
   publish: "/publicar",
+  guaranteesPolicy: "/politica-de-garantias-y-devoluciones",
   projects: "/proyectos",
   myContacts: "/mis-contactos",
   profile: "/perfil",

@@ -22,3 +22,5 @@ export const LOGO_SIZE = { width: 1204, height: 1003 } as const;
 
 /** Isotipo suelto con fondo transparente, para las superficies oscuras. */
 export const ISOTYPE_PATH = "/isotipo-voyareformar.png";
+
+export const CLAIMS_EMAIL = "voyareformar1@gmail.com";
