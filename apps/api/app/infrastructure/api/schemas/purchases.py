@@ -38,6 +38,10 @@ class PurchasedLeadOut(ApiModel):
     contact: ClientContactOut | None = None
 
 
+class ReleasedReservationsOut(ApiModel):
+    released: int
+
+
 class WebhookAckOut(ApiModel):
     received: bool
     handled: bool

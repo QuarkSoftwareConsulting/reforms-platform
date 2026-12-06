@@ -221,6 +221,16 @@ class PurchaseRepositoryPort(ABC):
         """Compra vigente del profesional sobre ese lead (para no venderle dos veces)."""
 
     @abstractmethod
+    async def find_expired_reservation_for_lead_and_professional(
+        self, lead_id: UUID, professional_id: UUID, *, now: datetime
+    ) -> Purchase | None:
+        """Reserva propia ya vencida que sigue en `reserved` (issue #62).
+
+        No ocupa plaza, pero el indice `uq_lead_purchases_active` la sigue contando
+        hasta que alguien la pasa a `expired`.
+        """
+
+    @abstractmethod
     async def list_for_professional(
         self, professional_id: UUID, *, limit: int = 50, offset: int = 0
     ) -> list[Purchase]:

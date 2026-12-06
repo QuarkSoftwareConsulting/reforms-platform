@@ -20,6 +20,9 @@ def _is_unset(value: str) -> bool:
     return not value.strip() or value.strip().endswith("_xxx")
 
 
+CRON_TOKEN_MIN_LENGTH = 32
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
@@ -65,6 +68,11 @@ class Settings(BaseSettings):
     # ------------------------------- Stripe ------------------------------
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+
+    # ------------------------------- Jobs internos -----------------------
+    # Secreto de `X-Cron-Token` para los endpoints /internal/jobs/*. Vacio = esos
+    # endpoints responden 404 (apagados).
+    cron_token: str = ""
 
     # ------------------------------- Twilio ------------------------------
     # API Key (SID `SK...` + secreto) y el servicio de Verify (`VA...`).
@@ -141,6 +149,19 @@ class Settings(BaseSettings):
             if not self.twilio_verify_service_sid.strip().startswith("VA"):
                 raise ValueError("TWILIO_VERIFY_SERVICE_SID (VA...) es obligatorio con Twilio")
         return self
+
+    @field_validator("cron_token")
+    @classmethod
+    def _clean_cron_token(cls, value: str) -> str:
+        # Un secreto creado con `echo` lleva salto de linea; el cliente HTTP lo recorta
+        # y nunca coincidiria (401 permanente y silencioso).
+        value = value.strip()
+        if value and len(value) < CRON_TOKEN_MIN_LENGTH:
+            raise ValueError(
+                f"CRON_TOKEN debe tener al menos {CRON_TOKEN_MIN_LENGTH} caracteres "
+                "(openssl rand -hex 32)"
+            )
+        return value
 
     @field_validator("log_level")
     @classmethod

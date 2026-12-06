@@ -293,6 +293,25 @@ validara solo al confirmar el pago, N profesionales podrían pagar a la vez por 
 bloquee el lead para siempre; lo limpian el evento `checkout.session.expired` y el job
 `release_reservations`.
 
+**Programar la liberación de reservas.** Stripe emite `checkout.session.expired`, pero
+puede tardar o no llegar, así que la liberación periódica es la red de seguridad. Este
+repo **no** la programa: lo hará un servicio externo que consume el endpoint (ticket de
+seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**:
+
+- `POST /api/v1/internal/jobs/release-reservations` con la cabecera `X-Cron-Token`.
+- El API necesita `CRON_TOKEN` (`openssl rand -hex 32`; mínimo 32 caracteres, los espacios
+  y saltos de línea de los extremos se recortan). Vacío = endpoint apagado.
+- Respuestas: `200 {"released": N}`; `401` si el token falta o no coincide (queda un
+  `cron_token_rechazado` en el log, sin el valor); `404` si `CRON_TOKEN` no está configurado.
+- Cada llamada libera hasta 100 reservas; si hay más, la siguiente ejecución sigue.
+
+Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
+`cd apps/api && uv run python -m app.jobs.release_reservations`.
+
+Una reserva propia vencida también se cierra al reintentar la compra del mismo lead. Si
+esa compra falla después (cupo lleno, cuenta inactiva, deuda), el cierre se revierte con
+la transacción y lo hace la siguiente ejecución del job.
+
 **El contacto se desbloquea solo con el webhook.** Volver de la pasarela al frontend no
 desbloquea nada: la confirmación tiene que venir firmada por Stripe. `processed_payment_events`
 hace de cerrojo de idempotencia (clave primaria + `ON CONFLICT DO NOTHING`), así que
