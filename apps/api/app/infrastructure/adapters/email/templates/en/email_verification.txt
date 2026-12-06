@@ -1,0 +1,9 @@
+{% if name %}Hi, {{ name }}!{% else %}Hi!{% endif %}
+
+Thanks for creating your Voy a Reformar account. Confirm that this email is yours so we can let you know about what matters. Just open this link:
+
+{{ link }}
+
+Didn't create this account? Ignore this email and nothing will happen. If you have any doubts, reply to this message.
+
+Voy a Reformar

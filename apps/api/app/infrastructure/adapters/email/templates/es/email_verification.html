@@ -1,0 +1,15 @@
+{% extends "es/_base.html" %}
+{% from "es/_components.html" import button %}
+{% block title %}Confirma tu email{% endblock %}
+{% block preheader %}Un último paso para activar tu cuenta de Voy a Reformar.{% endblock %}
+{% block heading %}Confirma tu email{% endblock %}
+{% block content %}
+<p style="margin:0 0 14px;">{% if name %}¡Hola, {{ name }}!{% else %}¡Hola!{% endif %}</p>
+<p style="margin:0 0 14px;">Gracias por crear tu cuenta en Voy a Reformar. Confirma que este email es tuyo para que podamos avisarte de lo importante.</p>
+<p style="margin:0 0 8px;">Solo tienes que pulsar el botón.</p>
+{% endblock %}
+{% block action %}
+{{ button(link, "Confirmar mi email") }}
+<p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">¿El botón no funciona? Copia este enlace en tu navegador:<br><a href="{{ link }}" style="color:#034aac;word-break:break-all;">{{ link }}</a></p>
+{% endblock %}
+{% block footnote %}¿No has creado tú esta cuenta? Ignora este correo y no pasará nada. Si tienes dudas, responde a este mensaje.{% endblock %}

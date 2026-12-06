@@ -8,11 +8,14 @@
  */
 
 import {
+  applyActionCode,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   onIdTokenChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  verifyPasswordResetCode,
   type User as FirebaseUser,
 } from "firebase/auth";
 import {
@@ -28,6 +31,7 @@ import {
 
 import { firebaseAuth, googleProvider, isFirebaseConfigured } from "@/lib/firebase";
 import { setTokenProvider } from "@/services/api";
+import { authService } from "@/services/auth.service";
 import { professionalService } from "@/services/professional.service";
 import type { Locale, Me } from "@/types/api";
 
@@ -43,6 +47,12 @@ export interface AuthState {
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  /** Comprueba el codigo de un enlace de restablecer y devuelve el email de la cuenta. */
+  checkPasswordResetCode: (code: string) => Promise<string>;
+  /** Canjea el codigo del correo y fija la contrasena nueva. */
+  resetPassword: (code: string, newPassword: string) => Promise<void>;
+  /** Canjea el codigo del correo de verificacion. */
+  confirmEmail: (code: string) => Promise<void>;
   logout: () => Promise<void>;
   /**
    * Recarga el perfil. Solo marca `loading` (y `AuthGate` desmonta la pagina) la primera
@@ -159,17 +169,24 @@ export function AuthProvider({
       },
       async signUpWithEmail(email, password) {
         await createUserWithEmailAndPassword(firebaseAuth(), email, password);
+        // Sin exigir la verificacion: el correo es informativo, y si falla (o el correo
+        // no esta configurado) la cuenta funciona igual, asi que no se avisa del error.
+        void authService.sendEmailVerification(locale).catch(() => undefined);
       },
       async signInWithGoogle() {
         await signInWithPopup(firebaseAuth(), googleProvider);
       },
+      checkPasswordResetCode: (code) => verifyPasswordResetCode(firebaseAuth(), code),
+      resetPassword: (code, newPassword) =>
+        confirmPasswordReset(firebaseAuth(), code, newPassword),
+      confirmEmail: (code) => applyActionCode(firebaseAuth(), code),
       async logout() {
         await signOut(firebaseAuth());
         setMe(null);
       },
       refreshMe,
     }),
-    [firebaseUser, me, profileLoading, profileResolvedFor, refreshMe],
+    [firebaseUser, me, profileLoading, profileResolvedFor, refreshMe, locale],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

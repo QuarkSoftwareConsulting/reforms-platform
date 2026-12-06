@@ -4,7 +4,9 @@ Permiten probar los casos de uso sin Postgres, Stripe ni Firebase, y modelar con
 precision los escenarios de concurrencia y de reintento de webhooks.
 """
 
+from tests.fakes.auth_links import FakeAuthActionLinks
 from tests.fakes.clock import FakeClock, SequentialIdGenerator
+from tests.fakes.email import FakeEmailSender
 from tests.fakes.payments import FakePaymentGateway
 from tests.fakes.phone_verification import FAKE_CODE, FakePhoneVerifier
 from tests.fakes.repositories import (
@@ -29,7 +31,9 @@ from tests.fakes.token_verifier import FakeTokenVerifier
 
 __all__ = [
     "FAKE_CODE",
+    "FakeAuthActionLinks",
     "FakeClock",
+    "FakeEmailSender",
     "FakePaymentGateway",
     "FakePhoneVerifier",
     "FakeStorage",
