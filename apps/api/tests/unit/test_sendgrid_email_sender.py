@@ -99,7 +99,8 @@ async def test_console_sender_never_logs_recipient_or_body(
 
 
 def test_factory_picks_the_backend() -> None:
-    assert create_email_sender(Settings()) is None
+    # Explicito: un `.env` local con SendGrid activo no puede cambiar lo que prueba este test.
+    assert create_email_sender(Settings(email_backend="disabled")) is None
     assert isinstance(create_email_sender(Settings(email_backend="console")), ConsoleEmailSender)
     real = create_email_sender(
         Settings(

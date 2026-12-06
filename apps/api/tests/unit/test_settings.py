@@ -22,6 +22,7 @@ class TestPaymentSecrets:
     def production(self, **overrides: str) -> Settings:
         values = {
             "environment": "production",
+            "public_web_url": "https://voyareformar.example",
             "stripe_secret_key": "sk_live_realkey123456",
             "stripe_webhook_secret": "whsec_realsecret123456",
             "firebase_project_id": "reforma-hub",
@@ -64,3 +65,32 @@ class TestPaymentSecrets:
         )
         assert settings.unconfigured_payment_secrets() == ["STRIPE_WEBHOOK_SECRET"]
         settings.assert_production_ready()
+
+
+class TestPublicWebUrl:
+    """Los enlaces de los correos salen de `PUBLIC_WEB_URL`: en cada entorno, su dominio."""
+
+    @pytest.mark.parametrize("environment", ["staging", "production"])
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://localhost:3010",  # el valor por defecto: se olvido definirla
+            "http://127.0.0.1:3010",
+            "http://voyareformar.example",  # sin https
+            "voyareformar.example",  # sin esquema
+            "",
+        ],
+    )
+    def test_a_local_or_insecure_url_is_refused(self, environment: str, url: str) -> None:
+        settings = Settings(environment=environment, public_web_url=url)
+        with pytest.raises(RuntimeError, match="PUBLIC_WEB_URL"):
+            settings.assert_production_ready()
+
+    def test_staging_accepts_its_own_https_domain(self) -> None:
+        Settings(
+            environment="staging", public_web_url="https://staging.voyareformar.example"
+        ).assert_production_ready()
+
+    @pytest.mark.parametrize("environment", ["development", "test"])
+    def test_local_environments_keep_localhost(self, environment: str) -> None:
+        Settings(environment=environment).assert_production_ready()

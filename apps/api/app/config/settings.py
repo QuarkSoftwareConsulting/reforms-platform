@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -207,12 +208,29 @@ class Settings(BaseSettings):
             if _is_unset(value)
         ]
 
+    def _assert_public_web_url(self) -> None:
+        """En staging y produccion, `PUBLIC_WEB_URL` es el dominio real y con https.
+
+        De ella salen los enlaces de los correos (restablecer contrasena, verificar email),
+        el logo y las URLs de retorno de Stripe. Su valor por defecto es `localhost`: si
+        faltara, los usuarios recibirian enlaces que no abren nada, y nada lo avisaria.
+        """
+        if self.environment not in {"staging", "production"}:
+            return
+        url = urlparse(self.public_web_url.strip())
+        if url.scheme != "https" or url.hostname in {None, "localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(
+                "PUBLIC_WEB_URL debe ser el dominio publico con https en "
+                f"{self.environment} (ahora: {self.public_web_url!r})"
+            )
+
     def assert_production_ready(self) -> None:
         """Falla al arrancar si falta un secreto imprescindible en produccion.
 
         Es preferible no arrancar a arrancar aceptando pagos que no se pueden
         confirmar o tokens que no se pueden verificar.
         """
+        self._assert_public_web_url()
         if not self.is_production:
             return
         missing = self.unconfigured_payment_secrets()

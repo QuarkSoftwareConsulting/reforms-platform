@@ -59,6 +59,7 @@ def settings(**overrides: object) -> Settings:
     values = {
         "_env_file": None,
         "environment": "production",
+        "public_web_url": "https://voyareformar.example",
         "storage_backend": "s3",
         "google_application_credentials": "",
         "firebase_auth_emulator_host": "",
