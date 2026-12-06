@@ -211,6 +211,14 @@ class PaymentPort(ABC):
         """
 
     @abstractmethod
+    async def refund_payment(self, *, payment_intent_id: str, idempotency_key: str) -> None:
+        """Reembolsa integro el cobro de una compra de contacto.
+
+        Con la misma `idempotency_key` un reintento no reembolsa dos veces, y un cobro
+        ya reembolsado cuenta como hecho.
+        """
+
+    @abstractmethod
     async def cancel_subscription(self, subscription_id: str) -> None:
         """Cancela la recarga en el acto (no al final del periodo).
 

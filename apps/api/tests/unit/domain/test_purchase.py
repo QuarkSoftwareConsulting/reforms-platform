@@ -96,6 +96,31 @@ def test_refunding_unpaid_purchase_is_rejected() -> None:
         make_purchase().mark_refunded()
 
 
+def test_refunding_twice_is_harmless() -> None:
+    # La pasarela emite un `charge.refunded` por cada reembolso del mismo cobro.
+    refunded = make_purchase(status=PurchaseStatus.REFUNDED, paid_at=NOW)
+    refunded.mark_refunded()
+    assert refunded.status is PurchaseStatus.REFUNDED
+
+
+@pytest.mark.parametrize("status", [PurchaseStatus.EXPIRED, PurchaseStatus.FAILED])
+def test_a_refunded_late_payment_keeps_the_purchase_closed(status: PurchaseStatus) -> None:
+    closed = make_purchase(status=status)
+    closed.record_refunded_late_payment("pi_late")
+    assert closed.status is status
+    assert closed.stripe_payment_intent_id == "pi_late"
+    assert closed.occupies_slot_at(NOW) is False
+    assert closed.unlocks_contact is False
+
+
+@pytest.mark.parametrize(
+    "status", [PurchaseStatus.RESERVED, PurchaseStatus.PAID, PurchaseStatus.REFUNDED]
+)
+def test_only_a_closed_purchase_records_a_late_payment_refund(status: PurchaseStatus) -> None:
+    with pytest.raises(PurchaseNotPayableError):
+        make_purchase(status=status).record_refunded_late_payment("pi_late")
+
+
 def test_attach_checkout_session_requires_reservation() -> None:
     purchase = make_purchase()
     purchase.attach_checkout_session("cs_test_123")
