@@ -467,7 +467,11 @@
     "resetDoneBody": "Ya puedes entrar con tu contraseña nueva.",
     "verifiedTitle": "¡Email confirmado!",
     "verifiedBody": "Gracias. Tu email ya está verificado.",
-    "goLogin": "Ir a iniciar sesión"
+    "goLogin": "Ir a iniciar sesión",
+    "confirmPasswordLabel": "Repite la contraseña",
+    "passwordMismatch": "Las dos contraseñas no coinciden.",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
   },
   "admin": {
     "title": "Administración",

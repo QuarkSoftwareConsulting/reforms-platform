@@ -467,7 +467,11 @@
     "resetDoneBody": "You can now log in with your new password.",
     "verifiedTitle": "Email confirmed!",
     "verifiedBody": "Thanks. Your email is now verified.",
-    "goLogin": "Go to log in"
+    "goLogin": "Go to log in",
+    "confirmPasswordLabel": "Repeat the password",
+    "passwordMismatch": "The two passwords don't match.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "admin": {
     "title": "Administration",

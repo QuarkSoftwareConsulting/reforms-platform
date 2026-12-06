@@ -63,3 +63,33 @@ async def test_a_provider_failure_is_unavailable_not_no_account(
     # Si se confundiera con "no hay cuenta", un proyecto mal configurado pasaria por exito.
     with pytest.raises(EmailDeliveryUnavailableError):
         await links.password_reset_link("ana@example.com")
+
+
+class _Response:
+    def __init__(self, status_code: int) -> None:
+        self.status_code = status_code
+
+
+# Regresion: con la proteccion contra enumeracion de emails activada, una cuenta inexistente
+# llega como 200 sin enlace (`UnexpectedResponseError`), no como "no encontrada".
+async def test_a_200_without_a_link_means_no_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_link(*_: object, **__: object) -> str:
+        raise firebase_auth.UnexpectedResponseError("sin enlace", None, _Response(200))
+
+    monkeypatch.setattr(firebase_auth, "generate_password_reset_link", no_link)
+    links = FirebaseAuthActionLinks(app=None)  # type: ignore[arg-type]
+
+    assert await links.password_reset_link("nadie@example.com") is None
+
+
+async def test_an_unexpected_error_status_is_a_provider_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(*_: object, **__: object) -> str:
+        raise firebase_auth.UnexpectedResponseError("caido", None, _Response(500))
+
+    monkeypatch.setattr(firebase_auth, "generate_password_reset_link", broken)
+    links = FirebaseAuthActionLinks(app=None)  # type: ignore[arg-type]
+
+    with pytest.raises(EmailDeliveryUnavailableError):
+        await links.password_reset_link("ana@example.com")

@@ -26,6 +26,18 @@ logger = logging.getLogger(__name__)
 _NO_ACCOUNT = (firebase_auth.UserNotFoundError, firebase_auth.EmailNotFoundError)
 
 
+def _is_no_account_without_link(exc: firebase_auth.UnexpectedResponseError) -> bool:
+    """Con "proteccion contra enumeracion de emails" Firebase no dice que no hay cuenta.
+
+    Responde 200 sin `oobLink` y el SDK lo convierte en `UnexpectedResponseError`.
+    Con la proteccion activa (el proyecto de desarrollo la tiene) una cuenta que existe
+    si trae enlace, asi que un 200 sin enlace significa "no hay cuenta". Solo ese caso:
+    un 4xx/5xx sigue siendo un fallo del proveedor.
+    """
+    response = getattr(exc, "http_response", None)
+    return response is not None and getattr(response, "status_code", None) == 200
+
+
 def parse_action_link(link: str) -> AuthActionLink:
     """Saca modo y codigo de la URL de Firebase. Separado para probarlo sin credenciales."""
     query = parse_qs(urlparse(link).query)
@@ -59,6 +71,11 @@ class FirebaseAuthActionLinks(AuthActionLinkPort):
             return parse_action_link(link)
         except _NO_ACCOUNT:
             raise
+        except firebase_auth.UnexpectedResponseError as exc:
+            if _is_no_account_without_link(exc):
+                raise firebase_auth.UserNotFoundError("sin enlace", None, None) from exc
+            logger.error("firebase_enlace_de_cuenta_fallido: %s", type(exc).__name__)
+            raise EmailDeliveryUnavailableError() from exc
         except (firebase_exceptions.FirebaseError, ValueError) as exc:
             # Sin el email: es un dato personal (AGENTS.md 4.4).
             logger.error("firebase_enlace_de_cuenta_fallido: %s", type(exc).__name__)

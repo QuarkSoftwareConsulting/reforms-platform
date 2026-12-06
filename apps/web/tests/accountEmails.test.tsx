@@ -67,6 +67,11 @@ describe("ForgotPasswordForm", () => {
   });
 });
 
+async function fillPasswords(password: string, confirmation: string) {
+  await userEvent.type(screen.getByLabelText(new RegExp(action.newPasswordLabel)), password);
+  await userEvent.type(screen.getByLabelText(new RegExp(action.confirmPasswordLabel)), confirmation);
+}
+
 describe("AccountActionHandler", () => {
   it("lets the user choose a new password and then points to login", async () => {
     checkPasswordResetCode.mockResolvedValue("ana@example.com");
@@ -74,10 +79,7 @@ describe("AccountActionHandler", () => {
     renderWithIntl(<AccountActionHandler />);
 
     expect(await screen.findByText(/ana@example\.com/)).toBeTruthy();
-    await userEvent.type(
-      screen.getByLabelText(new RegExp(action.newPasswordLabel)),
-      "nueva-clave-1",
-    );
+    await fillPasswords("nueva-clave-1", "nueva-clave-1");
     await userEvent.click(screen.getByRole("button", { name: action.resetSubmit }));
 
     await waitFor(() => expect(resetPassword).toHaveBeenCalledWith("abc123", "nueva-clave-1"));
@@ -85,6 +87,36 @@ describe("AccountActionHandler", () => {
     expect(screen.getByRole("link", { name: action.goLogin }).getAttribute("href")).toBe(
       "/es/login",
     );
+  });
+
+  it("does not save when the two passwords differ and says so", async () => {
+    checkPasswordResetCode.mockResolvedValue("ana@example.com");
+    renderWithIntl(<AccountActionHandler />);
+
+    await screen.findByText(/ana@example\.com/);
+    await fillPasswords("nueva-clave-1", "nueva-clave-2");
+    await userEvent.click(screen.getByRole("button", { name: action.resetSubmit }));
+
+    expect(await screen.findByText(action.passwordMismatch)).toBeTruthy();
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("lets the user see what they type, in both fields, with the eye", async () => {
+    checkPasswordResetCode.mockResolvedValue("ana@example.com");
+    renderWithIntl(<AccountActionHandler />);
+
+    await screen.findByText(/ana@example\.com/);
+    const first = screen.getByLabelText(new RegExp(action.newPasswordLabel));
+    const second = screen.getByLabelText(new RegExp(action.confirmPasswordLabel));
+    expect(first.getAttribute("type")).toBe("password");
+    expect(second.getAttribute("type")).toBe("password");
+
+    await userEvent.click(screen.getByRole("button", { name: action.showPassword }));
+    expect(first.getAttribute("type")).toBe("text");
+    expect(second.getAttribute("type")).toBe("text");
+
+    await userEvent.click(screen.getByRole("button", { name: action.hidePassword }));
+    expect(first.getAttribute("type")).toBe("password");
   });
 
   it("offers a new link when the reset code is expired or used", async () => {

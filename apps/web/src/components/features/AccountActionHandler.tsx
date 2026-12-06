@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
+import { PasswordToggle } from "@/components/ui/PasswordToggle";
 import { useApiError } from "@/hooks/useApiError";
 import { useAuth } from "@/hooks/useAuth";
 import { path, type AppLocale } from "@/i18n/routing";
@@ -38,6 +39,9 @@ export function AccountActionHandler() {
 
   const [phase, setPhase] = useState<Phase>(known ? { name: "checking" } : { name: "invalid" });
   const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [mismatch, setMismatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // El codigo se gasta al canjearlo: en desarrollo React monta el efecto dos veces y la
@@ -62,6 +66,12 @@ export function AccountActionHandler() {
 
   const submit = async () => {
     if (!code) return;
+    // Con el ojo cerrado no se ve lo que se escribe: la repeticion evita fijar una
+    // contrasena con una errata que luego nadie sabe.
+    if (password !== confirmation) {
+      setMismatch(true);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -122,12 +132,36 @@ export function AccountActionHandler() {
             <TextField
               label={t("newPasswordLabel")}
               hint={t("passwordHint")}
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setMismatch(false);
+              }}
               required
               minLength={6}
               autoComplete="new-password"
+              trailing={
+                <PasswordToggle
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((visible) => !visible)}
+                  showLabel={t("showPassword")}
+                  hideLabel={t("hidePassword")}
+                />
+              }
+            />
+            <TextField
+              label={t("confirmPasswordLabel")}
+              type={showPassword ? "text" : "password"}
+              value={confirmation}
+              onChange={(event) => {
+                setConfirmation(event.target.value);
+                setMismatch(false);
+              }}
+              required
+              minLength={6}
+              autoComplete="new-password"
+              error={mismatch ? t("passwordMismatch") : undefined}
             />
             <Button type="submit" size="lg" fullWidth loading={submitting}>
               {t("resetSubmit")}
