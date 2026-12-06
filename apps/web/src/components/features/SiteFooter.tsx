@@ -27,6 +27,7 @@ export async function SiteFooter() {
     { href: path(locale, "register"), label: tNav("register") },
     { href: `${path(locale, "home") || "/"}#como-validamos`, label: tNav("howWeValidate") },
     { href: `${path(locale, "home") || "/"}#precios`, label: tNav("pricing") },
+    { href: path(locale, "guaranteesPolicy"), label: t("guaranteesPolicy") },
   ];
 
   return (
