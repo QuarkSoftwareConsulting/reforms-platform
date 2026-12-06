@@ -26,6 +26,9 @@ export const routes = {
   subscription: "/suscripcion",
   login: "/login",
   register: "/registro",
+  forgotPassword: "/recuperar-contrasena",
+  // Destino de los enlaces de los correos de cuenta: el backend lo repite en `ACTION_PATH`.
+  accountAction: "/cuenta/accion",
   admin: "/admin",
 } as const;
 

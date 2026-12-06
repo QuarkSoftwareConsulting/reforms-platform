@@ -33,7 +33,9 @@ from app.infrastructure.api.dependencies import Infrastructure
 from app.main import create_app
 from tests.factories import BARCELONA, MADRID
 from tests.fakes import (
+    FakeAuthActionLinks,
     FakeClock,
+    FakeEmailSender,
     FakePaymentGateway,
     FakePhoneVerifier,
     FakeStorage,
@@ -149,6 +151,16 @@ def fake_phone_verifier() -> FakePhoneVerifier:
 
 
 @pytest.fixture
+def fake_email_sender() -> FakeEmailSender:
+    return FakeEmailSender()
+
+
+@pytest.fixture
+def fake_auth_links() -> FakeAuthActionLinks:
+    return FakeAuthActionLinks()
+
+
+@pytest.fixture
 def private_storage() -> FakeStorage:
     return FakeStorage(base_url="https://private.test/reforma-hub")
 
@@ -162,6 +174,8 @@ async def api(
     fake_clock: FakeClock,
     fake_tokens: FakeTokenVerifier,
     fake_phone_verifier: FakePhoneVerifier,
+    fake_email_sender: FakeEmailSender,
+    fake_auth_links: FakeAuthActionLinks,
     private_storage: FakeStorage,
 ) -> AsyncIterator[AsyncClient]:
     session_factory = async_sessionmaker(api_engine, expire_on_commit=False, autoflush=False)
@@ -201,6 +215,8 @@ async def api(
         token_verifier=fake_tokens,
         clock=fake_clock,
         ids=Uuid4Generator(),
+        email_sender=fake_email_sender,
+        auth_links=fake_auth_links,
         # Como en produccion hoy, sin SMS; los tests marcados con `sms` lo activan.
         phone_verifier=(
             fake_phone_verifier if request.node.get_closest_marker("sms") is not None else None
