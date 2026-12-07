@@ -75,6 +75,30 @@ export function lastDaysRange(
   return { from: start.toISOString().slice(0, 10), to };
 }
 
+/** Hoy en la zona del negocio, como `YYYY-MM-DD`. */
+export function todayInMadrid(now = Date.now(), timeZone = BUSINESS_TIME_ZONE): string {
+  return lastDaysRange(1, now, timeZone).to;
+}
+
+export type DayRangeProblem = "order" | "future" | "tooLong";
+
+/**
+ * Por que un rango `YYYY-MM-DD` no es consultable, o `null` si lo es. Replica en el
+ * cliente las reglas de la API (desde <= hasta, tope de dias) y anade que no se pidan
+ * dias futuros, para avisar sin gastar una peticion.
+ */
+export function dayRangeProblem(
+  from: string,
+  to: string,
+  today: string,
+  maxDays: number,
+): DayRangeProblem | null {
+  if (from > to) return "order";
+  if (to > today) return "future";
+  if (inclusiveDays(from, to) > maxDays) return "tooLong";
+  return null;
+}
+
 /** Dias naturales entre dos `YYYY-MM-DD`, ambos incluidos (el inverso de `lastDaysRange`). */
 export function inclusiveDays(from: string, to: string): number {
   const span = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
