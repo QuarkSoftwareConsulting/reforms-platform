@@ -95,6 +95,24 @@ class SqlAlchemyPurchaseRepository(PurchaseRepositoryPort):
         row = (await self._session.execute(stmt)).scalar_one_or_none()
         return purchase_to_domain(row) if row is not None else None
 
+    async def find_expired_reservation_for_lead_and_professional(
+        self, lead_id: UUID, professional_id: UUID, *, now: datetime
+    ) -> Purchase | None:
+        stmt = (
+            select(LeadPurchaseRow)
+            .where(
+                LeadPurchaseRow.lead_id == lead_id,
+                LeadPurchaseRow.professional_id == professional_id,
+                LeadPurchaseRow.status == PurchaseStatus.RESERVED,
+                LeadPurchaseRow.reserved_until.is_not(None),
+                LeadPurchaseRow.reserved_until <= now,
+            )
+            .order_by(LeadPurchaseRow.created_at.desc())
+            .limit(1)
+        )
+        row = (await self._session.execute(stmt)).scalar_one_or_none()
+        return purchase_to_domain(row) if row is not None else None
+
     async def list_for_professional(
         self, professional_id: UUID, *, limit: int = 50, offset: int = 0
     ) -> list[Purchase]:

@@ -142,6 +142,24 @@ class TestLeadCappingUnderConcurrency:
         assert result.purchase_id in world.purchases.items
 
 
+class TestOwnExpiredReservation:
+    async def test_retry_after_own_reservation_expired_closes_it_and_reserves_again(
+        self, world: World, lead, madrid_carpenter: Professional
+    ) -> None:
+        first = await world.start_purchase.execute(
+            lead_id=lead.id, professional_id=madrid_carpenter.id
+        )
+        world.clock.advance(minutes=36)
+
+        second = await world.start_purchase.execute(
+            lead_id=lead.id, professional_id=madrid_carpenter.id
+        )
+
+        assert second.purchase_id != first.purchase_id
+        assert world.purchases.items[first.purchase_id].status is PurchaseStatus.EXPIRED
+        assert world.purchases.items[second.purchase_id].status is PurchaseStatus.RESERVED
+
+
 class TestPurchaseGuards:
     async def test_same_professional_cannot_reserve_twice(
         self, world: World, lead, madrid_carpenter: Professional
