@@ -37,6 +37,13 @@ class Purchase:
     credit_applied: Money | None = None
 
     def __post_init__(self) -> None:
+        # `mark_paid` siempre fecha el pago y reembolsar no lo borra. Sin fecha, la venta
+        # sumaria en los ingresos del Resumen sin caer en ningun dia de la grafica (#45).
+        # La BD lo impone tambien (`ck_lead_purchases_paid_has_paid_at`).
+        if self.status.requires_paid_at and self.paid_at is None:
+            raise PurchaseNotPayableError(
+                f"Una compra en estado {self.status.value} debe tener fecha de pago"
+            )
         if self.credit_applied is None:
             return
         if self.credit_applied.currency != self.price.currency:
@@ -127,7 +134,23 @@ class Purchase:
         self.status = PurchaseStatus.FAILED
         self.reserved_until = None
 
+    def record_refunded_late_payment(self, payment_intent_id: str) -> None:
+        """Deja constancia de un cobro que llego tarde y se reembolso entero.
+
+        La compra sigue cerrada (`EXPIRED`/`FAILED`) y no ocupa plaza: el contacto
+        no se cedio, asi que no es el reembolso de 4.6. Guardar el PaymentIntent es
+        lo que permite encontrar ese cobro si el profesional reclama.
+        """
+        if self.status not in {PurchaseStatus.EXPIRED, PurchaseStatus.FAILED}:
+            raise PurchaseNotPayableError(
+                f"Solo una compra cerrada sin pagar admite este reembolso ({self.status.value})"
+            )
+        self.stripe_payment_intent_id = payment_intent_id
+
     def mark_refunded(self) -> None:
+        """Idempotente: la pasarela emite un evento por cada reembolso del mismo cobro."""
+        if self.status is PurchaseStatus.REFUNDED:
+            return
         if self.status is not PurchaseStatus.PAID:
             raise PurchaseNotPayableError("Solo se puede reembolsar una compra pagada")
         self.status = PurchaseStatus.REFUNDED

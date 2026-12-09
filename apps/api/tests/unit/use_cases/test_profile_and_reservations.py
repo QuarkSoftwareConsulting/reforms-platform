@@ -225,7 +225,7 @@ class TestReleaseExpiredReservations:
         fresh_pro = world.add_professional(category_ids={carpentry.id})
 
         stale = await world.start_purchase.execute(lead_id=lead.id, professional_id=stale_pro.id)
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         fresh = await world.start_purchase.execute(lead_id=lead.id, professional_id=fresh_pro.id)
 
         released = await world.release_reservations.execute()
@@ -242,7 +242,7 @@ class TestReleaseExpiredReservations:
         pro = world.add_professional(category_ids={carpentry.id})
         reservation = await world.start_purchase.execute(lead_id=lead.id, professional_id=pro.id)
 
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         await world.release_reservations.execute()
 
         assert world.payments.expired_sessions == [reservation.checkout_session_id]

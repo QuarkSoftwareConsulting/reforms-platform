@@ -320,7 +320,7 @@ class TestPurchaseHistory:
         lead = add_lead(world, carpentry)
         # Primer intento: checkout abandonado que caduca y se libera.
         await world.start_purchase.execute(lead_id=lead.id, professional_id=madrid_carpenter.id)
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         assert await world.release_reservations.execute() == 1
         # Segundo intento: la tarjeta falla.
         failed = await world.start_purchase.execute(
@@ -352,7 +352,7 @@ class TestPurchaseHistory:
         await world.start_purchase.execute(
             lead_id=expired_lead.id, professional_id=madrid_carpenter.id
         )
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         await world.release_reservations.execute()
 
         assert await world.my_purchases.execute(professional_id=madrid_carpenter.id) == []
@@ -380,7 +380,7 @@ class TestPurchaseHistory:
         lead = add_lead(world, carpentry)
         await world.start_purchase.execute(lead_id=lead.id, professional_id=madrid_carpenter.id)
 
-        world.clock.advance(minutes=29)
+        world.clock.advance(minutes=34)
         assert len(await world.my_purchases.execute(professional_id=madrid_carpenter.id)) == 1
 
         # Caducada por TTL aunque ni el webhook ni el job la hayan marcado aun.

@@ -119,6 +119,14 @@ código y no en el Dashboard de Stripe. Con un medio asíncrono (SEPA, transfere
 sesión se completa con `payment_status=unpaid`: ese `checkout.session.completed` se ignora
 y solo desbloquea `async_payment_succeeded` (issue #64). No añadas un medio que no cobre al
 instante: la reserva dura 30 min y el adeudo, días.
+→ `payment_intent.payment_failed` **no** cierra la compra: dentro de Checkout el profesional
+reintenta con otra tarjeta en la misma sesión. Cierran `checkout.session.expired` y
+`async_payment_failed`. La reserva dura 5 min más que la sesión
+(`reservation_grace_minutes`) para que un pago a tiempo siempre encuentre su plaza.
+→ Un cobro que llega cuando la compra ya no guarda plaza (`failed`, `expired` o reserva
+caducada) **se reembolsa entero** (`refund_payment`, idempotente por compra) y la compra
+sigue cerrada; nunca se reactiva (issue #63). Ningún evento de compra responde error por
+el estado en que la encuentra: el error se repetiría en cada reintento de Stripe.
 
 **4.3 · El webhook es idempotente.**
 `processed_payment_events` (clave primaria + `ON CONFLICT DO NOTHING`) es el cerrojo.

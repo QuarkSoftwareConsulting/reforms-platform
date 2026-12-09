@@ -31,7 +31,95 @@
   },
   "footer": {
     "tagline": "Your ideas. The best professionals.",
+    "claims": "Claims",
     "geonames": "Postcodes: data from <source>GeoNames</source>, adapted, licensed under <license>CC BY 4.0</license>."
+  },
+  "guaranteesPolicy": {
+    "title": "Guarantees and refunds policy",
+    "introduction": "At Voy a Reformar, we promote business relationships based on trust, transparency and responsibility. This policy sets out the terms that apply to guarantees, refunds and claims arising from the use of our platform.",
+    "sections": {
+      "workGuarantee": {
+        "heading": "1. Guarantee for work carried out",
+        "paragraphs": {
+          "1": "Voy a Reformar acts as an intermediary between individuals who need renovation work and professionals who offer their services.",
+          "2": "Each professional is responsible for the quality, performance, fulfilment and guarantee of the work they are hired to do, in accordance with the terms agreed with the customer and applicable law.",
+          "3": "If an issue arises, Voy a Reformar may help the parties communicate and follow up on the issue without assuming the professional’s obligations."
+        }
+      },
+      "contactGuarantee": {
+        "heading": "2. Guarantee for purchased contacts",
+        "paragraphs": {
+          "1": "Purchasing a contact gives professionals access to the details of potential customers interested in renovation work, creating new business opportunities.",
+          "2": "The amount paid is for access to that opportunity and does not guarantee a response from the individual, acceptance of the quote, exclusivity of the contact or that the professional will be hired."
+        }
+      },
+      "refundConditions": {
+        "heading": "3. Refund conditions",
+        "paragraphs": {
+          "1": "Professionals may request a refund of the amount paid for a contact if any of the following circumstances is confirmed:"
+        },
+        "items": {
+          "1": "Incorrect contact details: invalid information that makes it impossible to reach the person who submitted the request.",
+          "2": "Duplicate records: requests relating to the same business opportunity that the professional has already paid for.",
+          "3": "Incorrect category: requests that do not match the type of service advertised.",
+          "4": "Incorrect location: projects whose actual province or location differs from the published information.",
+          "5": "Competitor contacts: requests submitted by professionals or businesses in the sector with no genuine need to hire.",
+          "6": "Fake, fraudulent or test requests: records that can be verified as inauthentic.",
+          "7": "Unrecognised requests: cases where the individual confirms that they never requested the service."
+        },
+        "afterList": "Voy a Reformar will review and verify all requests."
+      },
+      "refundExclusions": {
+        "heading": "4. Refund exclusions",
+        "paragraphs": {
+          "1": "The amount paid for a valid contact will not be refunded if:"
+        },
+        "items": {
+          "1": "The individual does not respond to calls or messages.",
+          "2": "The individual cancels, postpones or decides against the renovation.",
+          "3": "The customer hires another professional.",
+          "4": "The quote is rejected or the parties do not reach a commercial agreement.",
+          "5": "The claim is submitted after the deadline set out in this policy, without prejudice to rights under applicable law."
+        }
+      },
+      "claimDeadlines": {
+        "heading": "5. Deadlines for claims and decisions",
+        "paragraphs": {
+          "1": "Professionals have 5 calendar days from the date of purchase of the contact to submit a refund request.",
+          "2": "Voy a Reformar has 5 business days from receipt of the claim to review the information, verify the issue and communicate its decision.",
+          "3": "If additional documentation or evidence is required, professionals will have between 3 and 5 business days to provide it. If this extends the time needed to reach a decision, the user will be informed in a timely manner."
+        }
+      },
+      "claimProcedure": {
+        "heading": "6. How to submit a claim",
+        "paragraphs": {
+          "1": "Submit claims by email to <contact>{email}</contact> with the following information:"
+        },
+        "items": {
+          "1": "The professional’s name and contact details.",
+          "2": "The reference for the purchased contact.",
+          "3": "A description and the date of the issue.",
+          "4": "Documentation or evidence that allows us to verify the claim, where applicable."
+        },
+        "afterList": "Each claim will be assessed objectively under the terms of this policy. Submitting a claim does not mean that the refund will be automatically approved."
+      },
+      "refundMethod": {
+        "heading": "7. Refund method",
+        "paragraphs": {
+          "1": "Once the claim is approved, 100% of the amount paid for the contact will be returned as available account credit to the professional, who can use it to purchase new business opportunities on the platform.",
+          "2": "Refunds are issued exclusively as account credit, with no monetary refund to the original payment method or by bank transfer, except where required by applicable law."
+        }
+      },
+      "support": {
+        "heading": "8. Support and follow-up",
+        "paragraphs": {
+          "1": "Our support team is available to answer questions and handle issues. You can check the status of your claim by emailing <contact>{email}</contact>.",
+          "2": "This policy applies without prejudice to any rights users have under applicable law.",
+          "3": "At Voy a Reformar, we work to create business opportunities and promote professional relationships based on trust and transparency.",
+          "4": "Because a good renovation starts with a good connection."
+        }
+      }
+    }
   },
   "home": {
     "title": "Verified clients for renovation professionals in Madrid",
@@ -439,7 +527,39 @@
     "hasAccount": "Already have an account?",
     "goRegister": "Sign up",
     "goLogin": "Log in",
-    "notConfigured": "Authentication is not configured in this environment."
+    "notConfigured": "Authentication is not configured in this environment.",
+    "forgotLink": "Forgot your password?",
+    "forgot": {
+      "title": "Forgot your password?",
+      "subtitle": "Enter your email and we'll send you a link to choose a new one.",
+      "emailLabel": "Email",
+      "submit": "Send link",
+      "sentTitle": "Check your inbox",
+      "sentBody": "If there is an account with that email, we've sent you the link. If you don't see it in a few minutes, check your spam folder.",
+      "backToLogin": "Back to log in"
+    }
+  },
+  "accountAction": {
+    "pageTitle": "Your account",
+    "checking": "One moment, we're checking the link…",
+    "invalidTitle": "This link no longer works",
+    "invalidResetBody": "It may have expired or already been used. Request a new one and we'll send it right away.",
+    "invalidBody": "It may have expired or already been used. If you already confirmed your email, you don't need to do anything else.",
+    "requestAnother": "Request a new link",
+    "resetTitle": "Choose your new password",
+    "resetSubtitle": "For the account {email}.",
+    "newPasswordLabel": "New password",
+    "passwordHint": "At least 6 characters.",
+    "resetSubmit": "Save password",
+    "resetDoneTitle": "All set! Password updated",
+    "resetDoneBody": "You can now log in with your new password.",
+    "verifiedTitle": "Email confirmed!",
+    "verifiedBody": "Thanks. Your email is now verified.",
+    "goLogin": "Go to log in",
+    "confirmPasswordLabel": "Repeat the password",
+    "passwordMismatch": "The two passwords don't match.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "admin": {
     "title": "Administration",
@@ -489,7 +609,10 @@
       "all": "All",
       "slots": "{sold} of {max} slots sold",
       "location": "{category} · {city}",
-      "price": "Price in cents",
+      "price": "Price (€)",
+      "currentPrice": "Current price: {amount}",
+      "publishedAt": "Published on {date}",
+      "unpublished": "Not published",
       "savePrice": "Save price",
       "purchases": "View purchases",
       "disable": "Disable",
@@ -562,12 +685,19 @@
     "dashboard": {
       "title": "Overview",
       "range": "Period",
-      "lastDays": "Last {days} days",
+      "range_today": "Today",
+      "range_week": "Last 7 days",
+      "range_custom": "Custom",
+      "from": "From",
+      "to": "To",
+      "rangeError_order": "“From” cannot be later than “To”.",
+      "rangeError_future": "“To” cannot be a future date.",
+      "rangeError_tooLong": "The maximum range is {max} days.",
       "leadsChart": "Requests published per day",
       "purchasesChart": "Contacts sold per day",
       "revenueChart": "Contact revenue per day ({currency})",
       "topupsChart": "Top-ups collected per day ({currency})",
-      "periodTotal": "Total · {total} in the last {days} days",
+      "periodTotal": "Total · {total} in {days, plural, one {# day} other {# days}}",
       "showTable": "Show the data as a table",
       "day": "Day",
       "value": "Value",
@@ -740,6 +870,8 @@
     "PHONE_NOT_MOBILE": "To verify your phone we need a Spanish mobile number.",
     "PHONE_NOT_VERIFIED": "The code is wrong or has expired. Ask for another one if you need it.",
     "TOO_MANY_VERIFICATION_ATTEMPTS": "You have asked for too many codes. Wait a few minutes and try again.",
+    "TOO_MANY_AUTH_EMAILS": "You have requested too many emails. Please try again in a while.",
+    "EMAIL_DELIVERY_UNAVAILABLE": "We couldn't send the email. Please try again in a few minutes.",
     "PHONE_VERIFICATION_UNAVAILABLE": "We couldn't send you the text message. Please try again in a few minutes.",
     "PROFESSIONAL_NOT_APPROVED": "Your registration is not approved yet: you can buy contacts once we validate it.",
     "PROFESSIONAL_REJECTED": "Your registration was rejected. If you think this is a mistake, write to us.",

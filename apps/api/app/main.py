@@ -13,16 +13,19 @@ from sqlalchemy import text
 
 from app.config import Settings, get_settings
 from app.config.logging import configure_logging
+from app.infrastructure.adapters.auth.firebase_action_links import FirebaseAuthActionLinks
 from app.infrastructure.adapters.auth.firebase_token_verifier import (
     FirebaseTokenVerifier,
     init_firebase_app,
 )
 from app.infrastructure.adapters.clock import SystemClock, Uuid4Generator
 from app.infrastructure.adapters.db.session import create_engine, create_session_factory
+from app.infrastructure.adapters.email import JinjaEmailTemplates
 from app.infrastructure.adapters.payments.stripe_adapter import StripePaymentGateway
 from app.infrastructure.api.dependencies import (
     Infrastructure,
     create_document_storage,
+    create_email_sender,
     create_phone_verifier,
     create_storage,
 )
@@ -41,6 +44,7 @@ def build_infrastructure(settings: Settings) -> Infrastructure:
     Sustituir cualquiera de los tres es cambiar una linea aqui.
     """
     engine = create_engine(settings)
+    firebase_app = init_firebase_app(settings)
     clock = SystemClock()
     return Infrastructure(
         settings=settings,
@@ -52,10 +56,13 @@ def build_infrastructure(settings: Settings) -> Infrastructure:
         ),
         storage=create_storage(settings),
         document_storage=create_document_storage(settings),
-        token_verifier=FirebaseTokenVerifier(init_firebase_app(settings)),
+        token_verifier=FirebaseTokenVerifier(firebase_app),
         clock=clock,
         ids=Uuid4Generator(),
         phone_verifier=create_phone_verifier(settings, clock),
+        email_sender=create_email_sender(settings),
+        auth_links=FirebaseAuthActionLinks(firebase_app),
+        email_templates=JinjaEmailTemplates(public_web_url=settings.public_web_url),
     )
 
 

@@ -497,6 +497,13 @@ class LeadPurchaseRow(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "credit_applied_cents >= 0 AND credit_applied_cents <= amount_cents",
             name="credit_applied_in_range",
         ),
+        # La app siempre fecha el pago (`Purchase.mark_paid`), pero una escritura fuera
+        # de ella dejaria una venta que suma en los ingresos sin caer en ningun dia de la
+        # grafica del Resumen (#45). Incluye `refunded`: reembolsar no borra `paid_at`.
+        CheckConstraint(
+            "status NOT IN ('paid', 'refunded') OR paid_at IS NOT NULL",
+            name="paid_has_paid_at",
+        ),
     )
 
 

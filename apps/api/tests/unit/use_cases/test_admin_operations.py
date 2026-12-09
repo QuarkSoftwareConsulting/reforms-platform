@@ -71,6 +71,17 @@ class TestAdminLeadOperations:
         assert updated.status is LeadStatus.DISABLED
         assert updated.purchases_count == 1
 
+    async def test_list_carries_the_publication_date(self, world: World, carpentry) -> None:
+        published = make_lead(category_id=carpentry.id, published_at=NOW - timedelta(days=2))
+        never_published = make_lead(category_id=carpentry.id, published_at=None)
+        world.leads.items[published.id] = published
+        world.leads.items[never_published.id] = never_published
+
+        result = await world.list_admin_leads.execute(AdminLeadFilters())
+
+        dates = {item.lead.id: item.published_at for item in result.items}
+        assert dates == {published.id: NOW - timedelta(days=2), never_published.id: None}
+
     async def test_dashboard_groups_revenue_by_currency(self, world: World, carpentry) -> None:
         first = make_lead(category_id=carpentry.id)
         second = make_lead(category_id=carpentry.id)

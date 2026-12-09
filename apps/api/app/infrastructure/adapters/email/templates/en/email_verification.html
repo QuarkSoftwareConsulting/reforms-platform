@@ -1,0 +1,15 @@
+{% extends "en/_base.html" %}
+{% from "en/_components.html" import button %}
+{% block title %}Confirm your email{% endblock %}
+{% block preheader %}One last step to activate your Voy a Reformar account.{% endblock %}
+{% block heading %}Confirm your email{% endblock %}
+{% block content %}
+<p style="margin:0 0 14px;">{% if name %}Hi, {{ name }}!{% else %}Hi!{% endif %}</p>
+<p style="margin:0 0 14px;">Thanks for creating your Voy a Reformar account. Confirm that this email is yours so we can let you know about what matters.</p>
+<p style="margin:0 0 8px;">Just press the button.</p>
+{% endblock %}
+{% block action %}
+{{ button(link, "Confirm my email") }}
+<p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Button not working? Copy this link into your browser:<br><a href="{{ link }}" style="color:#034aac;word-break:break-all;">{{ link }}</a></p>
+{% endblock %}
+{% block footnote %}Didn't create this account? Ignore this email and nothing will happen. If you have any doubts, reply to this message.{% endblock %}

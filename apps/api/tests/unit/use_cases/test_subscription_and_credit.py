@@ -156,7 +156,7 @@ class TestCreditIsReturnedWhenTheReservationDies:
         await world.start_purchase.execute(lead_id=lead.id, professional_id=buyer.id)
         assert balance(world, buyer) == 0
 
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         assert await world.release_reservations.execute() == 1
 
         assert balance(world, buyer) == 1000
@@ -188,7 +188,7 @@ class TestCreditIsReturnedWhenTheReservationDies:
                 ),
             )
         # Y el job pasa despues por la misma reserva.
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         await world.release_reservations.execute()
 
         assert balance(world, buyer) == 1000

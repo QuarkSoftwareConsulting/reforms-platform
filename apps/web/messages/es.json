@@ -31,7 +31,95 @@
   },
   "footer": {
     "tagline": "Tus ideas. Los mejores profesionales.",
+    "claims": "Reclamaciones",
     "geonames": "Códigos postales: datos de <source>GeoNames</source>, adaptados, con licencia <license>CC BY 4.0</license>."
+  },
+  "guaranteesPolicy": {
+    "title": "Política de garantías y devoluciones",
+    "introduction": "En Voy a Reformar promovemos relaciones comerciales basadas en la confianza, la transparencia y la responsabilidad. La presente política establece las condiciones aplicables a las garantías, devoluciones y reclamaciones derivadas del uso de nuestra plataforma.",
+    "sections": {
+      "workGuarantee": {
+        "heading": "1. Garantía de los trabajos realizados",
+        "paragraphs": {
+          "1": "Voy a Reformar actúa como plataforma de intermediación entre particulares que necesitan realizar reformas y profesionales que ofrecen sus servicios.",
+          "2": "Cada profesional es responsable de la calidad, ejecución, cumplimiento y garantía de los trabajos contratados, de acuerdo con las condiciones pactadas con el cliente y la normativa vigente.",
+          "3": "Ante cualquier incidencia, Voy a Reformar podrá facilitar la comunicación entre las partes y realizar el seguimiento correspondiente, sin asumir las obligaciones propias del profesional."
+        }
+      },
+      "contactGuarantee": {
+        "heading": "2. Garantía de los contactos adquiridos",
+        "paragraphs": {
+          "1": "La adquisición de un contacto permite al profesional acceder a los datos de potenciales clientes interesados en realizar una reforma, generando nuevas oportunidades comerciales.",
+          "2": "El importe abonado corresponde al acceso a dicha oportunidad y no garantiza la respuesta del particular, la aceptación del presupuesto, la exclusividad del contacto ni la contratación del servicio."
+        }
+      },
+      "refundConditions": {
+        "heading": "3. Condiciones de devolución",
+        "paragraphs": {
+          "1": "El profesional podrá solicitar la devolución del importe abonado por un contacto cuando se compruebe alguna de las siguientes circunstancias:"
+        },
+        "items": {
+          "1": "Datos de contacto incorrectos: información inválida que impida establecer comunicación con el solicitante.",
+          "2": "Registros duplicados: solicitudes correspondientes a una misma oportunidad comercial por la que el profesional haya abonado previamente el importe correspondiente.",
+          "3": "Categoría incorrecta: solicitudes que no correspondan al tipo de servicio anunciado.",
+          "4": "Ubicación incorrecta: proyectos cuya provincia o ubicación real difiera de la información publicada.",
+          "5": "Contactos de competidores: solicitudes realizadas por profesionales o empresas del sector sin una necesidad real de contratación.",
+          "6": "Solicitudes falsas, fraudulentas o de prueba: registros cuya falta de autenticidad pueda verificarse.",
+          "7": "Solicitudes no reconocidas: casos en los que el particular confirme que nunca ha solicitado el servicio."
+        },
+        "afterList": "Todas las solicitudes estarán sujetas a revisión y verificación por parte de Voy a Reformar."
+      },
+      "refundExclusions": {
+        "heading": "4. Exclusiones de devolución",
+        "paragraphs": {
+          "1": "No procederá la devolución del importe de un contacto válido cuando:"
+        },
+        "items": {
+          "1": "El particular no responda a las llamadas o mensajes.",
+          "2": "El particular cancele, aplace o desista de realizar la reforma.",
+          "3": "El cliente contrate a otro profesional.",
+          "4": "El presupuesto sea rechazado o las partes no alcancen un acuerdo comercial.",
+          "5": "La reclamación se presente fuera del plazo establecido en esta política, sin perjuicio de los derechos reconocidos por la normativa aplicable."
+        }
+      },
+      "claimDeadlines": {
+        "heading": "5. Plazos de reclamación y resolución",
+        "paragraphs": {
+          "1": "El profesional dispone de 5 días naturales desde la adquisición del contacto para presentar una solicitud de devolución.",
+          "2": "Voy a Reformar contará con un plazo de 5 días laborables desde la recepción de la reclamación para revisar la información, verificar la incidencia y comunicar su resolución.",
+          "3": "En caso de requerirse documentación o pruebas adicionales, el profesional dispondrá de un plazo de entre 3 y 5 días laborables para su presentación. Si esta circunstancia implica una ampliación del plazo de resolución, se informará oportunamente al usuario."
+        }
+      },
+      "claimProcedure": {
+        "heading": "6. Procedimiento de reclamación",
+        "paragraphs": {
+          "1": "Las reclamaciones deberán presentarse por correo electrónico a <contact>{email}</contact>, proporcionando la siguiente información:"
+        },
+        "items": {
+          "1": "Nombre y datos de contacto del profesional.",
+          "2": "Referencia del contacto adquirido.",
+          "3": "Descripción y fecha de la incidencia.",
+          "4": "Documentación o pruebas que permitan verificar la reclamación, cuando corresponda."
+        },
+        "afterList": "Cada solicitud será evaluada de manera objetiva conforme a las condiciones establecidas en esta política. Su presentación no implica la aprobación automática de la devolución."
+      },
+      "refundMethod": {
+        "heading": "7. Modalidad de devolución",
+        "paragraphs": {
+          "1": "Una vez aprobada la reclamación, se reintegrará el 100 % del importe abonado por el contacto en el saldo disponible de la cuenta del profesional, que podrá utilizarse para adquirir nuevas oportunidades comerciales dentro de la plataforma.",
+          "2": "El reintegro se realizará exclusivamente en saldo, sin devolución monetaria al medio de pago original ni transferencia bancaria, salvo cuando resulte exigible conforme a la normativa aplicable."
+        }
+      },
+      "support": {
+        "heading": "8. Atención y seguimiento",
+        "paragraphs": {
+          "1": "Nuestro equipo de atención y soporte está a disposición de los usuarios para resolver dudas y gestionar incidencias. Puedes consultar el estado de tu reclamación escribiendo a <contact>{email}</contact>.",
+          "2": "La presente política se aplicará sin perjuicio de los derechos que correspondan a los usuarios conforme a la normativa vigente.",
+          "3": "En Voy a Reformar trabajamos para generar oportunidades comerciales y promover relaciones profesionales basadas en la confianza y la transparencia.",
+          "4": "Porque una buena reforma comienza con una buena conexión."
+        }
+      }
+    }
   },
   "home": {
     "title": "Clientes verificados para profesionales de reformas en Madrid",
@@ -439,7 +527,39 @@
     "hasAccount": "¿Ya tienes cuenta?",
     "goRegister": "Regístrate",
     "goLogin": "Inicia sesión",
-    "notConfigured": "La autenticación no está configurada en este entorno."
+    "notConfigured": "La autenticación no está configurada en este entorno.",
+    "forgotLink": "¿Has olvidado tu contraseña?",
+    "forgot": {
+      "title": "¿Has olvidado tu contraseña?",
+      "subtitle": "Escribe tu email y te enviamos un enlace para elegir una nueva.",
+      "emailLabel": "Email",
+      "submit": "Enviar enlace",
+      "sentTitle": "Revisa tu correo",
+      "sentBody": "Si hay una cuenta con ese email, te hemos enviado el enlace. Si no lo ves en unos minutos, mira en la carpeta de spam.",
+      "backToLogin": "Volver a iniciar sesión"
+    }
+  },
+  "accountAction": {
+    "pageTitle": "Tu cuenta",
+    "checking": "Un momento, estamos comprobando el enlace…",
+    "invalidTitle": "Este enlace ya no sirve",
+    "invalidResetBody": "Puede que haya caducado o que ya lo hayas usado. Pide uno nuevo y te lo enviamos al momento.",
+    "invalidBody": "Puede que haya caducado o que ya lo hayas usado. Si ya confirmaste tu email, no tienes que hacer nada más.",
+    "requestAnother": "Pedir un enlace nuevo",
+    "resetTitle": "Elige tu contraseña nueva",
+    "resetSubtitle": "Para la cuenta {email}.",
+    "newPasswordLabel": "Contraseña nueva",
+    "passwordHint": "Mínimo 6 caracteres.",
+    "resetSubmit": "Guardar contraseña",
+    "resetDoneTitle": "¡Listo! Contraseña actualizada",
+    "resetDoneBody": "Ya puedes entrar con tu contraseña nueva.",
+    "verifiedTitle": "¡Email confirmado!",
+    "verifiedBody": "Gracias. Tu email ya está verificado.",
+    "goLogin": "Ir a iniciar sesión",
+    "confirmPasswordLabel": "Repite la contraseña",
+    "passwordMismatch": "Las dos contraseñas no coinciden.",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
   },
   "admin": {
     "title": "Administración",
@@ -489,7 +609,10 @@
       "all": "Todos",
       "slots": "{sold} de {max} plazas vendidas",
       "location": "{category} · {city}",
-      "price": "Precio en céntimos",
+      "price": "Precio (€)",
+      "currentPrice": "Precio actual: {amount}",
+      "publishedAt": "Publicada el {date}",
+      "unpublished": "Sin publicar",
       "savePrice": "Guardar precio",
       "purchases": "Ver compras",
       "disable": "Deshabilitar",
@@ -562,12 +685,19 @@
     "dashboard": {
       "title": "Resumen",
       "range": "Periodo",
-      "lastDays": "Últimos {days} días",
+      "range_today": "Hoy",
+      "range_week": "Últimos 7 días",
+      "range_custom": "Personalizado",
+      "from": "Desde",
+      "to": "Hasta",
+      "rangeError_order": "La fecha «Desde» no puede ser posterior a «Hasta».",
+      "rangeError_future": "«Hasta» no puede ser una fecha futura.",
+      "rangeError_tooLong": "El rango máximo es de {max} días.",
       "leadsChart": "Solicitudes publicadas por día",
       "purchasesChart": "Contactos vendidos por día",
       "revenueChart": "Ingresos por contactos por día ({currency})",
       "topupsChart": "Recargas cobradas por día ({currency})",
-      "periodTotal": "Total · {total} en los últimos {days} días",
+      "periodTotal": "Total · {total} en {days, plural, one {# día} other {# días}}",
       "showTable": "Ver los datos en una tabla",
       "day": "Día",
       "value": "Valor",
@@ -740,6 +870,8 @@
     "PHONE_NOT_MOBILE": "Para verificar tu teléfono necesitamos un móvil español.",
     "PHONE_NOT_VERIFIED": "El código no es correcto o ha caducado. Pide otro si lo necesitas.",
     "TOO_MANY_VERIFICATION_ATTEMPTS": "Has pedido demasiados códigos. Espera unos minutos y vuelve a intentarlo.",
+    "TOO_MANY_AUTH_EMAILS": "Has pedido demasiados correos. Inténtalo de nuevo en un rato.",
+    "EMAIL_DELIVERY_UNAVAILABLE": "No hemos podido enviar el correo. Inténtalo de nuevo en unos minutos.",
     "PHONE_VERIFICATION_UNAVAILABLE": "No hemos podido enviarte el SMS. Inténtalo de nuevo en unos minutos.",
     "PROFESSIONAL_NOT_APPROVED": "Tu alta todavía no está aprobada: podrás comprar contactos cuando la validemos.",
     "PROFESSIONAL_REJECTED": "Tu alta fue rechazada. Si crees que es un error, escríbenos.",

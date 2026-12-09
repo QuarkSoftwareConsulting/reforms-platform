@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,9 @@ def _is_unset(value: str) -> bool:
     rechaza la clave y cada webhook falla la firma. Contaban como configurados.
     """
     return not value.strip() or value.strip().endswith("_xxx")
+
+
+CRON_TOKEN_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -53,6 +57,14 @@ class Settings(BaseSettings):
     # sin codigo; "console" escribe el codigo en el log (solo desarrollo); "twilio"
     # envia el SMS con Twilio Verify.
     phone_verification_backend: Literal["disabled", "console", "twilio"] = "disabled"
+    # Correo transaccional: "disabled" no envia nada; "console" lo escribe en el log (solo
+    # desarrollo); "sendgrid" lo envia con SendGrid.
+    email_backend: Literal["disabled", "console", "sendgrid"] = "disabled"
+    # Tope de correos de cuenta (restablecer contrasena) por IP y hora.
+    auth_email_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
+    # Y por destinatario: sin esto, quien rota de IP inunda el buzon de otra persona y daña
+    # la reputacion del remitente. Al superarlo se responde igual (204), sin enviar.
+    auth_email_per_recipient_hourly: int = Field(default=3, ge=1, le=100)
     # Tope de SMS por IP y hora, contra el "SMS pumping". Holgado para una oficina o
     # una red movil con NAT compartido; el proveedor limita ademas por telefono.
     phone_verification_per_ip_hourly: int = Field(default=10, ge=1, le=1000)
@@ -66,11 +78,24 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
 
+    # ------------------------------- Jobs internos -----------------------
+    # Secreto de `X-Cron-Token` para los endpoints /internal/jobs/*. Vacio = esos
+    # endpoints responden 404 (apagados).
+    cron_token: str = ""
+
     # ------------------------------- Twilio ------------------------------
     # API Key (SID `SK...` + secreto) y el servicio de Verify (`VA...`).
     twilio_api_key_sid: str = ""
     twilio_api_key_secret: str = ""
     twilio_verify_service_sid: str = ""
+
+    # ------------------------------- SendGrid ----------------------------
+    # API key con permiso solo de Mail Send. En produccion viene de Secret Manager.
+    sendgrid_api_key: str = ""
+    # Remitente (dominio verificado en Sender Authentication) y direccion de respuesta.
+    email_from_address: str = ""
+    email_from_name: str = "Voy a Reformar"
+    email_reply_to: str = ""
 
     # ------------------------------- Firebase ----------------------------
     firebase_project_id: str = ""
@@ -142,6 +167,35 @@ class Settings(BaseSettings):
                 raise ValueError("TWILIO_VERIFY_SERVICE_SID (VA...) es obligatorio con Twilio")
         return self
 
+    @field_validator("cron_token")
+    @classmethod
+    def _clean_cron_token(cls, value: str) -> str:
+        # Un secreto creado con `echo` lleva salto de linea; el cliente HTTP lo recorta
+        # y nunca coincidiria (401 permanente y silencioso).
+        value = value.strip()
+        if value and len(value) < CRON_TOKEN_MIN_LENGTH:
+            raise ValueError(
+                f"CRON_TOKEN debe tener al menos {CRON_TOKEN_MIN_LENGTH} caracteres "
+                "(openssl rand -hex 32)"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_email(self) -> Settings:
+        if self.email_backend == "console" and self.environment not in {"development", "test"}:
+            raise ValueError(
+                "EMAIL_BACKEND=console no envia nada: solo se permite en development y test"
+            )
+        if self.email_backend == "sendgrid":
+            # Mejor no arrancar que descubrirlo cuando falle el primer aviso.
+            if _is_unset(self.sendgrid_api_key) or not self.sendgrid_api_key.strip().startswith(
+                "SG."
+            ):
+                raise ValueError("SENDGRID_API_KEY (SG...) es obligatorio con SendGrid")
+            if "@" not in self.email_from_address:
+                raise ValueError("EMAIL_FROM_ADDRESS es obligatorio con SendGrid")
+        return self
+
     @field_validator("log_level")
     @classmethod
     def _upper(cls, value: str) -> str:
@@ -178,12 +232,42 @@ class Settings(BaseSettings):
             if _is_unset(value)
         ]
 
+    def _assert_public_web_url(self) -> None:
+        """En staging y produccion, `PUBLIC_WEB_URL` es el dominio real y con https.
+
+        De ella salen los enlaces de los correos (restablecer contrasena, verificar email),
+        el logo y las URLs de retorno de Stripe. Su valor por defecto es `localhost`: si
+        faltara, los usuarios recibirian enlaces que no abren nada, y nada lo avisaria.
+        """
+        if self.environment not in {"staging", "production"}:
+            return
+        url = urlparse(self.public_web_url.strip())
+        if url.scheme != "https" or url.hostname in {None, "localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(
+                "PUBLIC_WEB_URL debe ser el dominio publico con https en "
+                f"{self.environment} (ahora: {self.public_web_url!r})"
+            )
+
+    def _assert_email_backend(self) -> None:
+        """En staging y produccion el correo tiene que estar activo.
+
+        Con `disabled`, restablecer la contrasena responde "enviado" y no llega nada: el
+        usuario se queda sin poder entrar y sin pista de por que. Mejor no arrancar.
+        """
+        if self.environment in {"staging", "production"} and self.email_backend == "disabled":
+            raise RuntimeError(
+                f"EMAIL_BACKEND no puede ser 'disabled' en {self.environment}: "
+                "usa 'sendgrid' (con SENDGRID_API_KEY y EMAIL_FROM_ADDRESS)"
+            )
+
     def assert_production_ready(self) -> None:
         """Falla al arrancar si falta un secreto imprescindible en produccion.
 
         Es preferible no arrancar a arrancar aceptando pagos que no se pueden
         confirmar o tokens que no se pueden verificar.
         """
+        self._assert_public_web_url()
+        self._assert_email_backend()
         if not self.is_production:
             return
         missing = self.unconfigured_payment_secrets()

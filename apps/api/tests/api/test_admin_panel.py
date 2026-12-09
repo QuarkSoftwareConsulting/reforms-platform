@@ -51,6 +51,10 @@ class TestAdminPanelApi:
         listing = await api.get("/admin/leads?source=admin", headers=admin_auth)
         assert listing.status_code == 200
         assert listing.json()["total"] == 1
+        # El panel pinta la fecha de publicacion; al dar de alta coincide con la creacion.
+        item = listing.json()["items"][0]
+        assert item["published_at"] is not None
+        assert item["published_at"] == item["created_at"]
         assert CLIENT_NAME not in listing.text
         assert CLIENT_PHONE not in listing.text
         assert CLIENT_EMAIL not in listing.text

@@ -134,12 +134,29 @@ class TestWebhookParsing:
         for raw_type, expected in (
             ("checkout.session.expired", PaymentEventType.CHECKOUT_EXPIRED),
             ("checkout.session.async_payment_failed", PaymentEventType.PAYMENT_FAILED),
-            ("payment_intent.payment_failed", PaymentEventType.PAYMENT_FAILED),
             ("charge.refunded", PaymentEventType.REFUNDED),
         ):
             payload = checkout_completed_payload(str(uuid4()), event_type=raw_type)
             event = gateway.parse_webhook_event(payload.encode(), sign(payload))
             assert event.type is expected, raw_type
+
+    def test_a_declined_card_does_not_close_the_purchase(
+        self, gateway: StripePaymentGateway
+    ) -> None:
+        """Issue #63: dentro de Checkout un rechazo se reintenta con otra tarjeta.
+
+        Si cerrara la compra, el pago con la segunda tarjeta llegaria sobre una compra
+        `failed` y con la plaza ya cedida.
+        """
+        obj = {
+            "id": "pi_1",
+            "object": "payment_intent",
+            "status": "requires_payment_method",
+            "metadata": {"purchase_id": str(uuid4())},
+        }
+        payload = signed_event("payment_intent.payment_failed", obj)
+        event = gateway.parse_webhook_event(payload.encode(), sign(payload))
+        assert event.type is PaymentEventType.IGNORED
 
     def test_unrelated_events_are_marked_ignored(self, gateway: StripePaymentGateway) -> None:
         payload = checkout_completed_payload(str(uuid4()), event_type="customer.updated")
@@ -683,6 +700,55 @@ class TestInvoiceRefundRetries:
         )
         with pytest.raises(PaymentGatewayError):
             await gateway_with(http).refund_invoice(invoice_id="in_first", idempotency_key="k")
+
+
+class TestPurchaseRefund:
+    async def test_refunds_the_payment_intent_with_the_idempotency_key(self) -> None:
+        http = ScriptedHttpClient(
+            {("POST", "/v1/refunds"): (200, {"id": "re_1", "object": "refund"})}
+        )
+        await gateway_with(http).refund_payment(payment_intent_id="pi_late", idempotency_key="k")
+        assert http.calls == [("POST", "/v1/refunds")]
+        assert "payment_intent=pi_late" in http.bodies[("POST", "/v1/refunds")]
+
+    async def test_an_already_refunded_payment_counts_as_done(self) -> None:
+        http = ScriptedHttpClient(
+            {
+                ("POST", "/v1/refunds"): (
+                    400,
+                    {
+                        "error": {
+                            "type": "invalid_request_error",
+                            "code": "charge_already_refunded",
+                            "message": "Charge ch_1 has already been refunded.",
+                        }
+                    },
+                )
+            }
+        )
+        await gateway_with(http).refund_payment(payment_intent_id="pi_late", idempotency_key="k")
+
+    async def test_other_refund_errors_fail(self) -> None:
+        from app.domain.exceptions import PaymentGatewayError
+
+        http = ScriptedHttpClient(
+            {
+                ("POST", "/v1/refunds"): (
+                    400,
+                    {
+                        "error": {
+                            "type": "invalid_request_error",
+                            "code": "resource_missing",
+                            "message": "No such payment_intent.",
+                        }
+                    },
+                )
+            }
+        )
+        with pytest.raises(PaymentGatewayError):
+            await gateway_with(http).refund_payment(
+                payment_intent_id="pi_late", idempotency_key="k"
+            )
 
 
 def subscription_list(*statuses: str) -> dict[str, object]:

@@ -152,6 +152,11 @@ def make_purchase(**kwargs: object) -> Purchase:
         "paid_at": None,
     }
     defaults.update(kwargs)
+    # Una compra pagada o reembolsada siempre tiene fecha de pago: si el test no la da,
+    # la de creacion, como haria `mark_paid` en el mismo instante.
+    status = defaults["status"]
+    if isinstance(status, PurchaseStatus) and status.requires_paid_at and "paid_at" not in kwargs:
+        defaults["paid_at"] = defaults["created_at"]
     return Purchase(**defaults)  # type: ignore[arg-type]
 
 

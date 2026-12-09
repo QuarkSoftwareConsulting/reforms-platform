@@ -50,7 +50,10 @@ class TestReservation:
         )
         purchase = world.purchases.items[result.purchase_id]
         assert purchase.reserved_until is not None
-        assert (purchase.reserved_until - world.clock.now()).total_seconds() == 30 * 60
+        # La reserva sobrevive 5 min a la sesion de pago: un pago en el ultimo segundo
+        # de la sesion encuentra su plaza todavia guardada (issue #63).
+        assert (purchase.reserved_until - world.clock.now()).total_seconds() == 35 * 60
+        assert world.payments.requests[-1].expires_in_minutes == 30
 
     async def test_checkout_urls_point_back_to_the_web_app(
         self, world: World, lead, madrid_carpenter: Professional
@@ -134,9 +137,27 @@ class TestLeadCappingUnderConcurrency:
         with pytest.raises(LeadCapReachedError):
             await world.start_purchase.execute(lead_id=item.id, professional_id=pro_b.id)
 
-        world.clock.advance(minutes=31)
+        world.clock.advance(minutes=36)
         result = await world.start_purchase.execute(lead_id=item.id, professional_id=pro_b.id)
         assert result.purchase_id in world.purchases.items
+
+
+class TestOwnExpiredReservation:
+    async def test_retry_after_own_reservation_expired_closes_it_and_reserves_again(
+        self, world: World, lead, madrid_carpenter: Professional
+    ) -> None:
+        first = await world.start_purchase.execute(
+            lead_id=lead.id, professional_id=madrid_carpenter.id
+        )
+        world.clock.advance(minutes=36)
+
+        second = await world.start_purchase.execute(
+            lead_id=lead.id, professional_id=madrid_carpenter.id
+        )
+
+        assert second.purchase_id != first.purchase_id
+        assert world.purchases.items[first.purchase_id].status is PurchaseStatus.EXPIRED
+        assert world.purchases.items[second.purchase_id].status is PurchaseStatus.RESERVED
 
 
 class TestPurchaseGuards:

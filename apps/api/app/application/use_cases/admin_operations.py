@@ -73,6 +73,7 @@ class ListAdminLeads:
                 source=lead.source,
                 purchases_count=lead.purchases_count,
                 max_purchases=lead.max_purchases,
+                published_at=lead.published_at,
             )
             for lead in leads
             if lead.category_id in categories

@@ -1,0 +1,62 @@
+{# Plantilla base de los correos (diseno "A - Clasico"). Los hijos rellenan los bloques:
+   title, preheader, heading, content, action y footnote. Colores: sistema de diseno de la web. #}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{% block title %}Voy a Reformar{% endblock %}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f6fa;">
+    {# Texto de vista previa en la bandeja de entrada; invisible dentro del correo. #}
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f6fa;font-size:1px;line-height:1px;">{% block preheader %}{% endblock %}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6fa;">
+      <tr>
+        <td align="center" style="padding:24px 12px;">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e6e9ee;border-radius:14px;">
+            <tr>
+              <td align="center" style="padding:28px 32px 20px;">
+                <img src="{{ brand.logo_url }}" width="132" alt="Voy a Reformar" style="display:block;margin:0 auto;border:0;height:auto;">
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:0;line-height:0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td width="50%" height="5" bgcolor="#034aac" style="background-color:#034aac;font-size:0;line-height:0;">&nbsp;</td>
+                    <td width="50%" height="5" bgcolor="#f5c336" style="background-color:#f5c336;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px 32px 8px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#1f2937;">
+                <h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:30px;font-weight:bold;color:#15284a;">{% block heading %}{% endblock %}</h1>
+                {% block content %}{% endblock %}
+              </td>
+            </tr>
+            {% block action_row %}
+            <tr>
+              <td style="padding:16px 32px 8px;">
+                {% block action %}{% endblock %}
+              </td>
+            </tr>
+            {% endblock %}
+            <tr>
+              <td style="padding:16px 32px 32px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">
+                {% block footnote %}Si no esperabas este correo, puedes ignorarlo. Si necesitas ayuda, responde a este mensaje.{% endblock %}
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#15284a" style="background-color:#15284a;padding:20px 32px;border-radius:0 0 13px 13px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#c9d3e6;">
+                <strong style="color:#ffffff;">Voy a Reformar</strong><br>
+                Conectamos particulares con profesionales de reformas en la Comunidad de Madrid.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

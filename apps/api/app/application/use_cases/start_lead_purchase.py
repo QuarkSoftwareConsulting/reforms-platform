@@ -62,6 +62,15 @@ class StartLeadPurchase:
     uow: UnitOfWork
     web_base_url: str
     reservation_ttl_minutes: int = 30
+    """Lo que dura la sesion de pago en la pasarela."""
+    reservation_grace_minutes: int = 5
+    """Lo que la reserva sobrevive a la sesion de pago (issue #63).
+
+    La sesion se crea despues de reservar y la pasarela la cierra con algo de retraso:
+    si la reserva caducara a la vez, un pago en los ultimos segundos llegaria con la
+    plaza ya cedida y habria que reembolsarlo. El margen solo retiene la plaza si el
+    evento de caducidad de la pasarela no llega: cuando llega, la libera en el acto.
+    """
     enforce_category_match: bool = True
 
     async def execute(
@@ -75,7 +84,9 @@ class StartLeadPurchase:
         professional.assert_can_purchase()
 
         now = self.clock.now()
-        reserved_until = now + timedelta(minutes=self.reservation_ttl_minutes)
+        reserved_until = now + timedelta(
+            minutes=self.reservation_ttl_minutes + self.reservation_grace_minutes
+        )
 
         # Comprobacion temprana, sin bloqueo: evita tomar el lock del lead para
         # alguien que de todos modos no puede comprar. Se repite bajo bloqueo.
@@ -95,6 +106,23 @@ class StartLeadPurchase:
             # cobra al importe vigente en el instante de reservar la plaza, aunque
             # el admin lo cambie mientras el profesional completa el checkout.
             price = lead.sale_price(suggested=category.suggested_lead_price)
+
+            # Una reserva propia vencida sigue en `reserved` hasta que el webhook o el
+            # job la cierren, y el indice unico parcial la cuenta: sin cerrarla aqui, la
+            # nueva reserva da un 500 (issue #62). Se cierra dentro del bloqueo del lead
+            # y devuelve el saldo en la misma transaccion (orden: lead y luego cuenta).
+            # No se cierra la sesion de Stripe (a diferencia de ReleaseExpiredReservations):
+            # caduca `reservation_grace_minutes` antes que la reserva, asi que ya esta
+            # cerrada, y un pago tardio se reembolsa (issue #63).
+            # Limite: si la compra falla despues (LEAD_CAP_REACHED, cuenta inactiva,
+            # deuda), la transaccion se revierte y este cierre tambien; lo hace el job.
+            stale = await self.purchases.find_expired_reservation_for_lead_and_professional(
+                lead_id, professional_id, now=now
+            )
+            if stale is not None:
+                stale.mark_expired()
+                await self.purchases.update(stale)
+                await self.credit.return_reserved_credit(stale, now=now)
 
             existing = await self.purchases.find_active_for_lead_and_professional(
                 lead_id, professional_id, now=now

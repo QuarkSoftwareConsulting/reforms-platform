@@ -6,11 +6,11 @@
  * listado de compras no pinta datos del cliente y el dashboard pide los dias de Madrid.
  */
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formatDay, lastDaysRange } from "@/helpers/date";
+import { dayRangeProblem, formatDay, lastDaysRange, todayInMadrid } from "@/helpers/date";
 import { ApiError } from "@/services/api";
 import type { AdminPurchase, AdminUser, MetricsTimeseries } from "@/types/api";
 
@@ -261,7 +261,7 @@ describe("AdminDashboard", () => {
     metricsTimeseries.mockReset().mockResolvedValue(series);
   });
 
-  it("asks for the last 30 days and charts each measure separately", async () => {
+  it("asks for the last 7 days and charts each measure separately", async () => {
     const user = userEvent.setup();
     renderWithIntl(<AdminDashboard />);
 
@@ -269,19 +269,70 @@ describe("AdminDashboard", () => {
       await screen.findByText(messages.admin.dashboard.leadsChart)
     ).closest("figure") as HTMLElement;
     expect(within(leadsChart).getByRole("img", { name: /7$/ })).toBeDefined();
-    const range = lastDaysRange(30);
-    expect(metricsTimeseries).toHaveBeenCalledWith(range.from, range.to, "es");
+    const week = lastDaysRange(7);
+    expect(metricsTimeseries).toHaveBeenCalledWith(week.from, week.to, "es");
 
-    await user.click(
-      screen.getByLabelText(messages.admin.dashboard.lastDays.replace("{days}", "7")),
-    );
+    await user.click(screen.getByLabelText(messages.admin.dashboard.range_today));
+    const today = lastDaysRange(1);
     await waitFor(() =>
-      expect(metricsTimeseries).toHaveBeenLastCalledWith(
-        lastDaysRange(7).from,
-        lastDaysRange(7).to,
-        "es",
-      ),
+      expect(metricsTimeseries).toHaveBeenLastCalledWith(today.from, today.to, "es"),
     );
+  });
+
+  it("offers only today, the last 7 days and a custom range", async () => {
+    renderWithIntl(<AdminDashboard />);
+    await screen.findByText(messages.admin.dashboard.leadsChart);
+    const group = screen.getByRole("group", { name: messages.admin.dashboard.range });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(screen.queryByLabelText(/30 d/)).toBeNull();
+    expect(screen.queryByLabelText(/90 d/)).toBeNull();
+  });
+
+  it("queries the chosen custom range", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<AdminDashboard />);
+    await screen.findByText(messages.admin.dashboard.leadsChart);
+    await user.click(screen.getByLabelText(messages.admin.dashboard.range_custom));
+
+    fireEvent.change(screen.getByLabelText(messages.admin.dashboard.from), {
+      target: { value: "2026-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText(messages.admin.dashboard.to), {
+      target: { value: "2026-03-31" },
+    });
+    await waitFor(() =>
+      expect(metricsTimeseries).toHaveBeenLastCalledWith("2026-01-01", "2026-03-31", "es"),
+    );
+  });
+
+  it("shows a clear error and does not call the API for an invalid custom range", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<AdminDashboard />);
+    await screen.findByText(messages.admin.dashboard.leadsChart);
+    await user.click(screen.getByLabelText(messages.admin.dashboard.range_custom));
+    // Abrir el personalizado parte de la semana: mismo rango, sin peticion nueva.
+    const calls = () => metricsTimeseries.mock.calls.length;
+    const before = calls();
+    const set = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    // Mas de 366 dias.
+    set(messages.admin.dashboard.from, "2025-01-01");
+    set(messages.admin.dashboard.to, "2026-03-01");
+    expect(
+      await screen.findByText(messages.admin.dashboard.rangeError_tooLong.replace("{max}", "366")),
+    ).toBeDefined();
+    // "Desde" posterior a "Hasta".
+    set(messages.admin.dashboard.from, "2026-03-10");
+    set(messages.admin.dashboard.to, "2026-03-01");
+    expect(await screen.findByText(messages.admin.dashboard.rangeError_order)).toBeDefined();
+    // "Hasta" en el futuro.
+    // (Primero "Hasta": con "Desde" antes, el paso intermedio seria un rango valido.)
+    set(messages.admin.dashboard.to, "2999-01-01");
+    set(messages.admin.dashboard.from, "2026-03-01");
+    expect(await screen.findByText(messages.admin.dashboard.rangeError_future)).toBeDefined();
+
+    expect(calls()).toBe(before);
   });
 
   it("ignores a slow answer for a range the admin already left", async () => {
@@ -300,17 +351,15 @@ describe("AdminDashboard", () => {
       ) as HTMLElement;
     await within(await chart()).findByRole("img", { name: /7$/ });
 
-    // La de 7 dias se queda colgada; la de 90 llega antes y la de 7 despues.
+    // La de "hoy" se queda colgada; la de 7 dias llega antes y la de "hoy" despues.
     let answerSevenDays: (value: MetricsTimeseries) => void = () => undefined;
     metricsTimeseries
       .mockImplementationOnce(
         () => new Promise((resolve) => (answerSevenDays = resolve)),
       )
       .mockResolvedValueOnce(withLeads(9));
-    const preset = (days: number) =>
-      screen.getByLabelText(messages.admin.dashboard.lastDays.replace("{days}", String(days)));
-    await user.click(preset(7));
-    await user.click(preset(90));
+    await user.click(screen.getByLabelText(messages.admin.dashboard.range_today));
+    await user.click(screen.getByLabelText(messages.admin.dashboard.range_week));
     await within(await chart()).findByRole("img", { name: /9$/ });
 
     answerSevenDays(withLeads(5));
@@ -326,6 +375,31 @@ describe("date range helpers", () => {
     // 23:30 UTC del 31-ago son las 01:30 del 1-sep en Madrid (UTC+2 en verano).
     const now = Date.UTC(2026, 7, 31, 23, 30);
     expect(lastDaysRange(7, now)).toEqual({ from: "2026-08-26", to: "2026-09-01" });
+  });
+
+  it("takes today in Madrid, not in UTC", () => {
+    expect(todayInMadrid(Date.UTC(2026, 7, 31, 23, 30))).toBe("2026-09-01");
+  });
+
+  it("spans 23 or 25 hours on daylight-saving days without losing a day", () => {
+    // 29-mar-2026 (23 h) y 25-oct-2026 (25 h): siguen contando como un dia natural.
+    expect(lastDaysRange(2, Date.UTC(2026, 2, 29, 12))).toEqual({
+      from: "2026-03-28",
+      to: "2026-03-29",
+    });
+    expect(lastDaysRange(2, Date.UTC(2026, 9, 25, 12))).toEqual({
+      from: "2026-10-24",
+      to: "2026-10-25",
+    });
+  });
+
+  it("flags an unqueryable range", () => {
+    const today = "2026-12-07";
+    expect(dayRangeProblem("2026-12-01", "2026-12-07", today, 366)).toBeNull();
+    expect(dayRangeProblem("2025-12-07", "2026-12-07", today, 366)).toBeNull(); // 366 dias
+    expect(dayRangeProblem("2025-12-06", "2026-12-07", today, 366)).toBe("tooLong");
+    expect(dayRangeProblem("2026-12-08", "2026-12-01", today, 366)).toBe("order");
+    expect(dayRangeProblem("2026-12-01", "2026-12-08", today, 366)).toBe("future");
   });
 
   it("formats a day without shifting it by the browser time zone", () => {

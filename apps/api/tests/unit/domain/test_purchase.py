@@ -38,6 +38,29 @@ def test_history_shows_purchases_that_occupy_a_slot(
     assert purchase.shows_in_history_at(NOW) is shown
 
 
+@pytest.mark.parametrize("status", [PurchaseStatus.PAID, PurchaseStatus.REFUNDED])
+def test_a_charged_purchase_cannot_exist_without_paid_at(status: PurchaseStatus) -> None:
+    # Sin fecha, la venta suma en los ingresos del Resumen sin caer en ningun dia (#45).
+    with pytest.raises(PurchaseNotPayableError):
+        make_purchase(status=status, paid_at=None)
+
+
+@pytest.mark.parametrize(
+    "status", [PurchaseStatus.RESERVED, PurchaseStatus.EXPIRED, PurchaseStatus.FAILED]
+)
+def test_an_uncharged_purchase_has_no_paid_at(status: PurchaseStatus) -> None:
+    assert make_purchase(status=status).paid_at is None
+
+
+def test_mark_refunded_keeps_paid_at() -> None:
+    purchase = make_purchase(reserved_until=NOW + timedelta(minutes=30))
+    purchase.mark_paid(now=NOW)
+
+    purchase.mark_refunded()
+
+    assert purchase.paid_at == NOW
+
+
 def test_mark_paid_unlocks_contact_and_clears_reservation() -> None:
     purchase = make_purchase(reserved_until=NOW + timedelta(minutes=30))
     purchase.mark_paid(now=NOW, payment_intent_id="pi_123")
@@ -94,6 +117,31 @@ def test_refund_keeps_the_slot_occupied() -> None:
 def test_refunding_unpaid_purchase_is_rejected() -> None:
     with pytest.raises(PurchaseNotPayableError):
         make_purchase().mark_refunded()
+
+
+def test_refunding_twice_is_harmless() -> None:
+    # La pasarela emite un `charge.refunded` por cada reembolso del mismo cobro.
+    refunded = make_purchase(status=PurchaseStatus.REFUNDED, paid_at=NOW)
+    refunded.mark_refunded()
+    assert refunded.status is PurchaseStatus.REFUNDED
+
+
+@pytest.mark.parametrize("status", [PurchaseStatus.EXPIRED, PurchaseStatus.FAILED])
+def test_a_refunded_late_payment_keeps_the_purchase_closed(status: PurchaseStatus) -> None:
+    closed = make_purchase(status=status)
+    closed.record_refunded_late_payment("pi_late")
+    assert closed.status is status
+    assert closed.stripe_payment_intent_id == "pi_late"
+    assert closed.occupies_slot_at(NOW) is False
+    assert closed.unlocks_contact is False
+
+
+@pytest.mark.parametrize(
+    "status", [PurchaseStatus.RESERVED, PurchaseStatus.PAID, PurchaseStatus.REFUNDED]
+)
+def test_only_a_closed_purchase_records_a_late_payment_refund(status: PurchaseStatus) -> None:
+    with pytest.raises(PurchaseNotPayableError):
+        make_purchase(status=status).record_refunded_late_payment("pi_late")
 
 
 def test_attach_checkout_session_requires_reservation() -> None:

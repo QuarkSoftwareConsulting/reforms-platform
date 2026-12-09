@@ -34,12 +34,18 @@ from app.domain.value_objects import Money
 logger = logging.getLogger(__name__)
 
 # Mapa de eventos de Stripe a los pocos que el negocio necesita entender.
+#
+# `payment_intent.payment_failed` no esta a proposito (issue #63): dentro de Checkout un
+# rechazo de tarjeta no cierra la sesion, el PaymentIntent vuelve a
+# `requires_payment_method` y el profesional puede pagar con otra tarjeta en la misma
+# pagina. Tratarlo como definitivo liberaba la plaza y el pago posterior ya no
+# desbloqueaba nada. Lo que cierra una compra sin pagar es la caducidad de la sesion
+# (`checkout.session.expired`) o el fallo de un medio asincrono.
 EVENT_TYPE_MAP = {
     "checkout.session.completed": PaymentEventType.CHECKOUT_COMPLETED,
     "checkout.session.async_payment_succeeded": PaymentEventType.CHECKOUT_COMPLETED,
     "checkout.session.expired": PaymentEventType.CHECKOUT_EXPIRED,
     "checkout.session.async_payment_failed": PaymentEventType.PAYMENT_FAILED,
-    "payment_intent.payment_failed": PaymentEventType.PAYMENT_FAILED,
     "charge.refunded": PaymentEventType.REFUNDED,
 }
 
@@ -66,7 +72,7 @@ DISPUTE_EVENT_TYPES = {
 
 # Eventos de compra cuyo objeto no es la sesion de checkout: sin `purchase_id` en
 # los metadatos no son de una compra de contacto (p. ej. el cobro de la recarga).
-PURCHASE_EVENTS_NEEDING_METADATA = {"payment_intent.payment_failed", "charge.refunded"}
+PURCHASE_EVENTS_NEEDING_METADATA = {"charge.refunded"}
 
 # Estados de suscripcion de Stripe traducidos a los del negocio.
 SUBSCRIPTION_STATUS_MAP = {
@@ -492,6 +498,27 @@ class StripePaymentGateway(PaymentPort):
             logger.error("stripe_reembolso_fallido: %s", exc, exc_info=True)
             raise PaymentGatewayError() from exc
 
+    async def refund_payment(self, *, payment_intent_id: str, idempotency_key: str) -> None:
+        client = self._require_client()
+        try:
+            await asyncio.to_thread(
+                client.v1.refunds.create,
+                params={"payment_intent": payment_intent_id},
+                options={"idempotency_key": idempotency_key},
+            )
+        except stripe.InvalidRequestError as exc:
+            # Pasadas 24 h Stripe olvida la clave de idempotencia y el reintento de un
+            # reembolso ya hecho llega como error: cuenta como hecho, igual que en
+            # `refund_invoice`.
+            if exc.code == "charge_already_refunded":
+                logger.info("stripe_reembolso_ya_hecho: payment_intent=%s", payment_intent_id)
+                return
+            logger.error("stripe_reembolso_fallido: %s", exc, exc_info=True)
+            raise PaymentGatewayError() from exc
+        except stripe.StripeError as exc:
+            logger.error("stripe_reembolso_fallido: %s", exc, exc_info=True)
+            raise PaymentGatewayError() from exc
+
     async def describe_charge(self, charge_id: str) -> ChargeOwner:
         client = self._require_client()
         try:
@@ -635,8 +662,8 @@ def _classify(raw_type: str, obj: dict[str, Any], purchase_id: UUID | None) -> P
         return SUBSCRIPTION_EVENT_TYPE_MAP[raw_type]
 
     if raw_type in PURCHASE_EVENTS_NEEDING_METADATA and purchase_id is None:
-        # Sin esto, un adeudo fallido de la recarga se interpretaria como el fallo
-        # de una compra inexistente y el webhook responderia 404 para siempre.
+        # Sin esto, el reembolso de un cobro de la recarga se interpretaria como el de
+        # una compra inexistente y el webhook responderia 404 para siempre.
         return PaymentEventType.IGNORED
 
     return EVENT_TYPE_MAP.get(raw_type, PaymentEventType.IGNORED)
