@@ -6,9 +6,15 @@ import { Alert } from "@/components/ui/Alert";
 import { Card, Skeleton } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/ChipGroup";
 import { ColumnChart, type ColumnDatum } from "@/components/ui/ColumnChart";
+import { TextField } from "@/components/ui/Field";
 import { formatCount, formatMoney } from "@/helpers/currency";
 import { formatDay, inclusiveDays } from "@/helpers/date";
-import { RANGE_PRESETS, useAdminDashboard, type RangePreset } from "@/hooks/useAdminDashboard";
+import {
+  MAX_RANGE_DAYS,
+  RANGE_MODES,
+  useAdminDashboard,
+  type RangeMode,
+} from "@/hooks/useAdminDashboard";
 import type { AppLocale } from "@/i18n/routing";
 import type { DailyMetrics, Money } from "@/types/api";
 
@@ -64,7 +70,7 @@ export function AdminDashboard() {
   // cada una por separado: nunca se mezclan. Los dias del rotulo salen de la serie que
   // se suma, no del chip: al pulsar otro periodo (o si la peticion falla) el chip cambia
   // antes que los datos, y el rotulo diria un periodo que la cifra no es.
-  const periodDays = series ? inclusiveDays(series.start, series.end) : dashboard.days;
+  const periodDays = series ? inclusiveDays(series.start, series.end) : 0;
   const periodTotal = (total: string) => t("dashboard.periodTotal", { total, days: periodDays });
   const countTotal = (pick: (point: DailyMetrics) => number) =>
     periodTotal(formatCount(points.reduce((sum, point) => sum + pick(point), 0), locale));
@@ -141,14 +147,41 @@ export function AdminDashboard() {
         <ChipGroup
           label={t("dashboard.range")}
           name="dashboard-range"
-          options={RANGE_PRESETS.map((days) => ({
-            value: String(days),
-            label: t("dashboard.lastDays", { days }),
+          options={RANGE_MODES.map((mode) => ({
+            value: mode,
+            label: t(`dashboard.range_${mode}`),
           }))}
-          selected={[String(dashboard.days)]}
-          onToggle={(value) => dashboard.setDays(Number(value) as RangePreset)}
+          selected={[dashboard.mode]}
+          onToggle={(value) => dashboard.setMode(value as RangeMode)}
         />
       </header>
+
+      {dashboard.mode === "custom" && (
+        <div className="space-y-3">
+          <div className="grid gap-4 sm:grid-cols-2 sm:max-w-md">
+            <TextField
+              type="date"
+              label={t("dashboard.from")}
+              value={dashboard.customFrom}
+              max={dashboard.customTo || dashboard.today}
+              onChange={(event) => dashboard.setCustomFrom(event.target.value)}
+            />
+            <TextField
+              type="date"
+              label={t("dashboard.to")}
+              value={dashboard.customTo}
+              min={dashboard.customFrom || undefined}
+              max={dashboard.today}
+              onChange={(event) => dashboard.setCustomTo(event.target.value)}
+            />
+          </div>
+          {dashboard.rangeProblem && (
+            <Alert tone="error">
+              {t(`dashboard.rangeError_${dashboard.rangeProblem}`, { max: MAX_RANGE_DAYS })}
+            </Alert>
+          )}
+        </div>
+      )}
 
       {series && (
         // Al recargar se conserva el dibujo anterior atenuado: sin saltos de maquetacion.

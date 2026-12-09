@@ -103,43 +103,43 @@ describe("AdminDashboard", () => {
     vi.mocked(adminService.metricsTimeseries).mockResolvedValue(series30());
     renderWithIntl(<AdminDashboard />);
 
-    const days = "en los últimos 30 días";
+    const days = "en 30 días";
     // Solicitudes (2 + 3) y compras (1 + 6): cada serie suma lo suyo.
     expect(await screen.findByText(`Total · 5 ${days}`)).toBeTruthy();
     expect(screen.getByText(`Total · 7 ${days}`)).toBeTruthy();
     // Ingresos: 10 + 36 EUR = 46 EUR, y los USD aparte, nunca sumados a los EUR.
-    expect(screen.getByText(/Total · 46,00\s€ · 5,00\sUS\$ en los últimos 30 días/)).toBeTruthy();
+    expect(screen.getByText(/Total · 46,00\s€ · 5,00\sUS\$ en 30 días/)).toBeTruthy();
     // Sin recargas en el periodo: total a cero, no vacio.
-    expect(screen.getByText(/Total · 0,00\s€ en los últimos 30 días/)).toBeTruthy();
+    expect(screen.getByText(/Total · 0,00\s€ en 30 días/)).toBeTruthy();
   });
 
   it("keeps the label of the data it sums while another period is loading", async () => {
     vi.mocked(adminService.metrics).mockResolvedValue(EMPTY_METRICS);
     vi.mocked(adminService.metricsTimeseries).mockResolvedValueOnce(series30());
     renderWithIntl(<AdminDashboard />);
-    expect(await screen.findByText("Total · 5 en los últimos 30 días")).toBeTruthy();
+    expect(await screen.findByText("Total · 5 en 30 días")).toBeTruthy();
 
     vi.mocked(adminService.metricsTimeseries).mockReturnValueOnce(new Promise(() => {}));
-    fireEvent.click(screen.getByText("Últimos 90 días"));
+    fireEvent.click(screen.getByText("Hoy"));
 
-    // El chip ya dice 90, pero la cifra sigue siendo la de 30: el rotulo no puede decir 90.
+    // El chip ya dice Hoy, pero la cifra sigue siendo la de 30 dias: el rotulo no puede decir 1 dia.
     await waitFor(() => expect(adminService.metricsTimeseries).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Total · 5 en los últimos 30 días")).toBeTruthy();
-    expect(screen.queryByText(/en los últimos 90 días/)).toBeNull();
+    expect(screen.getByText("Total · 5 en 30 días")).toBeTruthy();
+    expect(screen.queryByText(/en 1 día/)).toBeNull();
   });
 
   it("keeps the label of the data it sums when the new period fails to load", async () => {
     vi.mocked(adminService.metrics).mockResolvedValue(EMPTY_METRICS);
     vi.mocked(adminService.metricsTimeseries).mockResolvedValueOnce(series30());
     renderWithIntl(<AdminDashboard />);
-    expect(await screen.findByText("Total · 5 en los últimos 30 días")).toBeTruthy();
+    expect(await screen.findByText("Total · 5 en 30 días")).toBeTruthy();
 
     vi.mocked(adminService.metricsTimeseries).mockRejectedValueOnce(new Error("boom"));
-    fireEvent.click(screen.getByText("Últimos 90 días"));
+    fireEvent.click(screen.getByText("Hoy"));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
-    expect(screen.getByText("Total · 5 en los últimos 30 días")).toBeTruthy();
-    expect(screen.queryByText(/en los últimos 90 días/)).toBeNull();
+    expect(screen.getByText("Total · 5 en 30 días")).toBeTruthy();
+    expect(screen.queryByText(/en 1 día/)).toBeNull();
   });
 
   it("formats the count totals like the rest of the numbers in the language", async () => {
@@ -150,6 +150,6 @@ describe("AdminDashboard", () => {
     });
     renderWithIntl(<AdminDashboard />);
 
-    expect(await screen.findByText("Total · 12.345 en los últimos 30 días")).toBeTruthy();
+    expect(await screen.findByText("Total · 12.345 en 30 días")).toBeTruthy();
   });
 });
