@@ -1,0 +1,11 @@
+{% extends "en/_base.html" %}
+{% from "en/_components.html" import button, card %}
+{% block title %}Delivery test{% endblock %}
+{% block preheader %}We are checking that Voy a Reformar notices reach your inbox.{% endblock %}
+{% block heading %}Test email{% endblock %}
+{% block content %}
+<p style="margin:0 0 14px;">Hello, {{ name }}.</p>
+<p style="margin:0 0 20px;">This is a test email to check that Voy a Reformar notices reach the inbox.</p>
+{{ card([{"title": "Verified sender", "detail": "SPF, DKIM and DMARC"}, {"title": "Format", "detail": "Text and HTML"}]) }}
+{% endblock %}
+{% block action %}{{ button(brand.web_url, "Go to Voy a Reformar") }}{% endblock %}

@@ -1,0 +1,78 @@
+"""Plantillas de correo reales: escapado, datos obligatorios, idioma y asunto."""
+
+from pathlib import Path
+
+import pytest
+
+from app.infrastructure.adapters.email import JinjaEmailTemplates
+
+TEMPLATES = JinjaEmailTemplates()
+ATTACK = '<script>alert("x")</script> & Cia'
+
+
+def test_renders_html_text_and_subject() -> None:
+    email = TEMPLATES.render("test_delivery", "es", {"name": "Ana"})
+    assert "Hola, Ana." in email.html
+    assert "Hola, Ana." in email.text
+    # El codigo fuente es ASCII: el acento del asunto se comprueba por prefijo.
+    assert email.subject.startswith("Prueba de env")
+    assert "<html" in email.html
+    assert "<html" not in email.text
+
+
+def test_html_escapes_user_data_but_text_does_not() -> None:
+    email = TEMPLATES.render("test_delivery", "es", {"name": ATTACK})
+    assert "<script>" not in email.html
+    assert "&lt;script&gt;" in email.html
+    # En texto plano, escapar mostraria "&amp;" literal al lector.
+    assert ATTACK in email.text
+
+
+def test_a_missing_variable_fails_instead_of_sending_a_blank() -> None:
+    with pytest.raises(ValueError, match="name"):
+        TEMPLATES.render("test_delivery", "es", {})
+
+
+def test_unknown_template_fails() -> None:
+    with pytest.raises(LookupError, match="nope"):
+        TEMPLATES.render("nope", "es", {})
+
+
+def test_picks_the_requested_language() -> None:
+    email = TEMPLATES.render("test_delivery", "en-GB", {"name": "Ann"})
+    assert email.subject == "Voy a Reformar delivery test"
+    assert 'lang="en"' in email.html
+
+
+def test_unsupported_language_falls_back_to_spanish() -> None:
+    assert TEMPLATES.render("test_delivery", "fr", {"name": "Ann"}).subject.startswith("Prueba")
+
+
+def test_subject_is_a_single_line_even_with_hostile_data(tmp_path: Path) -> None:
+    folder = tmp_path / "es"
+    folder.mkdir()
+    (folder / "t.html").write_text("<p>{{ name }}</p>")
+    (folder / "t.txt").write_text("{{ name }}")
+    (folder / "t.subject.txt").write_text("Hola {{ name }}")
+    email = JinjaEmailTemplates(directory=tmp_path).render(
+        "t", "es", {"name": "Ana\r\nBcc: evil@example.com"}
+    )
+    assert "\n" not in email.subject
+    assert "\r" not in email.subject
+
+
+def test_layout_uses_the_public_web_url_for_logo_and_links() -> None:
+    email = JinjaEmailTemplates(public_web_url="https://voyareformar.example/").render(
+        "test_delivery", "es", {"name": "Ana"}
+    )
+    assert 'src="https://voyareformar.example/email-logo-voyareformar.png"' in email.html
+    assert 'href="https://voyareformar.example"' in email.html
+    assert "{{" not in email.html
+    assert "{%" not in email.html
+
+
+def test_layout_has_preheader_alt_text_and_both_languages() -> None:
+    for locale in ("es", "en"):
+        html = TEMPLATES.render("test_delivery", locale, {"name": "Ana"}).html
+        assert "display:none" in html
+        assert 'alt="Voy a Reformar"' in html

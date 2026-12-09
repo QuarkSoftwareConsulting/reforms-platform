@@ -359,6 +359,20 @@ class PhoneVerificationUnavailableError(DomainError):
     status = 503
 
 
+class EmailDeliveryUnavailableError(DomainError):
+    """No hemos podido entregar el correo al proveedor de envio."""
+
+    code = "EMAIL_DELIVERY_UNAVAILABLE"
+    status = 503
+
+
+class TooManyAuthEmailsError(DomainError):
+    """Demasiados correos de cuenta pedidos. Prueba de nuevo mas tarde."""
+
+    code = "TOO_MANY_AUTH_EMAILS"
+    status = 429
+
+
 class PaymentGatewayError(DomainError):
     """No hemos podido iniciar el pago. Intentalo de nuevo en unos minutos."""
 
@@ -414,6 +428,7 @@ __all__ = [
     "CurrencyMismatchError",
     "DescriptionLengthError",
     "DomainError",
+    "EmailDeliveryUnavailableError",
     "FeaturedServiceNeedsImageError",
     "InsufficientCreditError",
     "InvalidEmailError",
@@ -447,6 +462,7 @@ __all__ = [
     "SubscriptionNotAvailableError",
     "SubscriptionRequiredError",
     "TitleLengthError",
+    "TooManyAuthEmailsError",
     "TooManyVerificationAttemptsError",
     "UnknownPostalCodeError",
     "UserNotFoundError",
