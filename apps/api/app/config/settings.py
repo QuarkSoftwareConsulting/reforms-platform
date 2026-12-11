@@ -22,6 +22,7 @@ def _is_unset(value: str) -> bool:
 
 
 CRON_TOKEN_MIN_LENGTH = 32
+UNSUBSCRIBE_SECRET_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -43,6 +44,9 @@ class Settings(BaseSettings):
 
     # ------------------------------- Web / CORS --------------------------
     public_web_url: str = "http://localhost:3010"
+    # URL publica del API: la cabecera `List-Unsubscribe` de los correos apunta aqui (la baja
+    # de un clic es un POST del cliente de correo, no pasa por la web).
+    public_api_url: str = "http://localhost:8010"
     cors_origins: str = "http://localhost:3010"
 
     # ------------------------------- Reglas de negocio -------------------
@@ -82,6 +86,11 @@ class Settings(BaseSettings):
     # Secreto de `X-Cron-Token` para los endpoints /internal/jobs/*. Vacio = esos
     # endpoints responden 404 (apagados).
     cron_token: str = ""
+
+    # ------------------------------- Avisos por correo -------------------
+    # Clave con la que se firman los enlaces de baja del resumen diario. Vacia solo vale en
+    # development y test (clave fija de desarrollo); en staging y produccion es obligatoria.
+    unsubscribe_token_secret: str = ""
 
     # ------------------------------- Twilio ------------------------------
     # API Key (SID `SK...` + secreto) y el servicio de Verify (`VA...`).
@@ -248,6 +257,27 @@ class Settings(BaseSettings):
                 f"{self.environment} (ahora: {self.public_web_url!r})"
             )
 
+    def _assert_unsubscribe_links(self) -> None:
+        """En staging y produccion los enlaces de baja se firman con una clave propia.
+
+        Con la clave de desarrollo cualquiera podria fabricar el enlace de baja de otro
+        profesional; y con `PUBLIC_API_URL` en localhost la baja de un clic del cliente de
+        correo no llegaria a ningun sitio.
+        """
+        if self.environment not in {"staging", "production"}:
+            return
+        if len(self.unsubscribe_token_secret.strip()) < UNSUBSCRIBE_SECRET_MIN_LENGTH:
+            raise RuntimeError(
+                f"UNSUBSCRIBE_TOKEN_SECRET debe tener al menos {UNSUBSCRIBE_SECRET_MIN_LENGTH} "
+                f"caracteres en {self.environment} (openssl rand -hex 32)"
+            )
+        url = urlparse(self.public_api_url.strip())
+        if url.scheme != "https" or url.hostname in {None, "localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(
+                "PUBLIC_API_URL debe ser el dominio publico del API con https en "
+                f"{self.environment} (ahora: {self.public_api_url!r})"
+            )
+
     def _assert_email_backend(self) -> None:
         """En staging y produccion el correo tiene que estar activo.
 
@@ -268,6 +298,7 @@ class Settings(BaseSettings):
         """
         self._assert_public_web_url()
         self._assert_email_backend()
+        self._assert_unsubscribe_links()
         if not self.is_production:
             return
         missing = self.unconfigured_payment_secrets()

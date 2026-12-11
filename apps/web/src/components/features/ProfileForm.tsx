@@ -14,7 +14,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/ChipGroup";
-import { FieldError, SelectField, TextField } from "@/components/ui/Field";
+import { CheckboxField, FieldError, SelectField, TextField } from "@/components/ui/Field";
 import { FormErrorSummary, type SummaryIssue } from "@/components/ui/FormErrorSummary";
 import { OptionCard } from "@/components/ui/OptionCard";
 import { focusField } from "@/helpers/formErrors";
@@ -78,6 +78,7 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
     profilePhoto: t("sections.media"),
     logo: t("sections.media"),
     workPhotos: t("sections.media"),
+    dailyDigestEnabled: t("sections.notifications"),
   };
   /** Error de un grupo que no es un `Field` (servicios, tipo de alta, fotos). */
   const groupErrorId = (field: keyof ProfileValues) => `${uid}-${field}-error`;
@@ -278,6 +279,16 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           onBlur={() => form.checkField("address")}
           autoComplete="street-address"
         />
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-card-title font-semibold text-ink">{t("sections.notifications")}</h2>
+        <CheckboxField
+          label={t("dailyDigestLabel")}
+          checked={values.dailyDigestEnabled}
+          onChange={(event) => form.setField("dailyDigestEnabled", event.target.checked)}
+        />
+        <p className="text-help text-muted">{t("dailyDigestHint")}</p>
       </Card>
 
       {professional ? (

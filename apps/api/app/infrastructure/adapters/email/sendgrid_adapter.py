@@ -62,6 +62,8 @@ class SendGridEmailSender(EmailPort):
         }
         if self.reply_to:
             payload["reply_to"] = {"email": self.reply_to}
+        if message.headers:
+            payload["headers"] = dict(message.headers)
         return payload
 
     async def send(self, message: EmailMessage) -> None:

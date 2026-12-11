@@ -287,6 +287,22 @@ objetivo, dos admins degradándose el uno al otro dejarían cero.
 → `scripts/manage_admin.py` escribe en la BD con las mismas reglas: sirve para el primer
 admin y para recuperar el acceso. No toca Firebase.
 
+**4.15 · El resumen diario solo sale a quien lo tiene activado, y la baja no pide sesión.**
+`Professional.daily_digest_enabled` (por defecto `true`, también para los perfiles anteriores:
+migración con `server_default`). La única fuente de destinatarios es
+`ProfessionalRepositoryPort.list_daily_digest_recipients`, que filtra por esa casilla y excluye
+rechazados y perfiles sin oficios: quien se da de baja no vuelve a salir.
+→ El enlace de baja lleva un token HMAC (`UnsubscribeTokenPort`) que solo vale para ese
+profesional y esa baja; cualquier defecto responde `400 INVALID_UNSUBSCRIBE_TOKEN` y no toca nada.
+→ La baja es un **POST**, nunca un GET: los escaneres de enlaces abren los GET y darían de
+baja a todos. La página web pide confirmación antes de llamarlo.
+→ El correo solo muestra lo que el explorador ya enseña antes de pagar (título, oficio, ciudad,
+precio): nunca nombre, teléfono ni email del cliente (§4.4).
+→ `daily_digest_last_sent_at` avanza solo tras un envío correcto: el siguiente resumen empieza
+ahí, así que un fallo del proveedor no pierde solicitudes ni una segunda pasada las duplica.
+→ En staging y producción `UNSUBSCRIBE_TOKEN_SECRET` (≥ 32 caracteres) y `PUBLIC_API_URL`
+(https) son obligatorios: con la clave de desarrollo cualquiera fabricaría el enlace de otro.
+
 ---
 
 ## 5. Fronteras de la arquitectura

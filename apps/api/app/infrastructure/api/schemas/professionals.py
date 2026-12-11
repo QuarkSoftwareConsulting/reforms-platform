@@ -37,6 +37,9 @@ class UpsertProfessionalIn(ApiModel):
     profile_photo_key: str | None = Field(default=None, max_length=MAX_KEY)
     logo_key: str | None = Field(default=None, max_length=MAX_KEY)
     work_photo_keys: list[str] = Field(default_factory=list, max_length=MAX_WORK_PHOTOS)
+    daily_digest_enabled: bool | None = Field(
+        default=None, description="Resumen diario por email; si falta, se conserva el guardado"
+    )
 
 
 class MediaOut(ApiModel):
@@ -80,6 +83,7 @@ class ProfessionalOut(ApiModel):
     work_photos: list[MediaOut]
     documents: list[ProfessionalDocumentOut]
     verification: VerificationOut
+    daily_digest_enabled: bool
 
 
 class ProfessionalUploadIn(ApiModel):

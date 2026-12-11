@@ -159,6 +159,8 @@ class UpsertProfessionalInput:
     profile_photo_key: str | None = None
     logo_key: str | None = None
     work_photo_keys: list[str] = field(default_factory=list)
+    daily_digest_enabled: bool | None = None
+    """`None` conserva lo guardado: un cliente que no conoce el aviso no lo desactiva."""
 
 
 @dataclass(frozen=True, slots=True)

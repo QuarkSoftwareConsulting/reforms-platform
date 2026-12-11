@@ -141,6 +141,12 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
             stmt = stmt.where(LeadRow.category_id.in_(filters.category_ids))
         if filters.province:
             stmt = stmt.where(LeadRow.province == filters.province)
+        if filters.open_only:
+            stmt = stmt.where(LeadRow.status == LeadStatus.PUBLISHED)
+        if filters.created_after is not None:
+            stmt = stmt.where(LeadRow.created_at > filters.created_after)
+        if filters.created_until is not None:
+            stmt = stmt.where(LeadRow.created_at <= filters.created_until)
         if filters.restricted_category_ids:
             chose_services = exists().where(LeadServiceRow.lead_id == LeadRow.id)
             offers_one = exists().where(

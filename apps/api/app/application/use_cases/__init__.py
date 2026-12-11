@@ -35,6 +35,11 @@ from app.application.use_cases.auth_emails import (
 )
 from app.application.use_cases.create_lead import CreateLead
 from app.application.use_cases.credit_ledger import CreditLedgerService
+from app.application.use_cases.daily_digest import (
+    DigestReport,
+    SendDailyDigest,
+    UnsubscribeFromDailyDigest,
+)
 from app.application.use_cases.feature_flags import ListFeatureFlags
 from app.application.use_cases.get_lead_detail import GetLeadDetail
 from app.application.use_cases.get_lowest_lead_price import GetLowestLeadPrice
@@ -100,6 +105,7 @@ __all__ = [
     "DeleteCategory",
     "DeleteService",
     "DeliverPasswordReset",
+    "DigestReport",
     "GetAdminMetrics",
     "GetCategoryForAdmin",
     "GetLandingServiceImage",
@@ -135,6 +141,7 @@ __all__ = [
     "RequestPasswordReset",
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
+    "SendDailyDigest",
     "SendEmailVerification",
     "SetLeadPrice",
     "SetSubscriptionPrice",
@@ -144,6 +151,7 @@ __all__ = [
     "SubmitForReview",
     "SubscriptionPricing",
     "SyncUserFromIdentity",
+    "UnsubscribeFromDailyDigest",
     "UpdateCategory",
     "UpdateService",
     "UploadPurpose",

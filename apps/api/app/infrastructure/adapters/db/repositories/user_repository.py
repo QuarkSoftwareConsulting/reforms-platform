@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TypeVar
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, delete, func, or_, select
+from sqlalchemy import ColumnElement, Select, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -189,6 +189,22 @@ class SqlAlchemyProfessionalRepository(ProfessionalRepositoryPort):
         await self._session.flush()
         await self._replace_categories(professional)
         return professional
+
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        has_category = exists().where(ProfessionalCategoryRow.professional_id == ProfessionalRow.id)
+        stmt = (
+            select(ProfessionalRow)
+            .options(*_PROFESSIONAL_RELATIONS)
+            .where(
+                ProfessionalRow.daily_digest_enabled.is_(True),
+                ProfessionalRow.verification_status != VerificationStatus.REJECTED,
+                has_category,
+            )
+            .order_by(ProfessionalRow.created_at, ProfessionalRow.id)
+            .execution_options(populate_existing=True)
+        )
+        rows = (await self._session.execute(stmt)).scalars().all()
+        return [professional_to_domain(row) for row in rows]
 
     def _admin_filters(
         self, stmt: Select[T], query: str | None, verification_status: VerificationStatus | None

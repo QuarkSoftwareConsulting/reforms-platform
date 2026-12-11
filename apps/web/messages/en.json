@@ -425,7 +425,8 @@
       "trades": "Trades and services",
       "registration": "Registration details",
       "media": "Photos",
-      "documents": "Documents"
+      "documents": "Documents",
+      "notifications": "Notifications"
     },
     "servicesLabel": "Services you offer in {category}",
     "servicesHint": "Optional. If you tick none, you will see every request of this trade.",
@@ -507,7 +508,9 @@
       "bannerPending": "We are reviewing your registration. You can see requests, but buy them only once we approve it.",
       "bannerIncomplete": "Complete your registration and send it for review to buy contacts.",
       "bannerCta": "Complete registration"
-    }
+    },
+    "dailyDigestLabel": "Receive the daily summary of new requests",
+    "dailyDigestHint": "One email a day with the new requests for your trades and area. You can turn it off here or with the unsubscribe link in every email."
   },
   "auth": {
     "loginTitle": "Log in",
@@ -933,7 +936,8 @@
     "CATALOG_ITEM_IN_USE": "It cannot be deleted because requests or professionals use it. Deactivate it instead.",
     "SERVICE_NOT_FOUND": "That service no longer exists. Reload the page.",
     "SUBSCRIPTION_NOT_AVAILABLE": "The monthly plan is not available yet. Please try again later.",
-    "FEATURED_SERVICE_NEEDS_IMAGE": "A service featured on the landing page needs its photo. Upload it before saving."
+    "FEATURED_SERVICE_NEEDS_IMAGE": "A service featured on the landing page needs its photo. Upload it before saving.",
+    "INVALID_UNSUBSCRIBE_TOKEN": "The unsubscribe link is not valid. Turn the summary off from My profile."
   },
   "validation": {
     "categoryRequired": "Pick a trade.",
@@ -989,5 +993,16 @@
     "catalogPhotoRequired": "Upload the photo to feature it on the landing page.",
     "catalogPhotoType": "The photo must be JPG, PNG or WebP.",
     "catalogPhotoSize": "The photo cannot exceed 5 MB."
+  },
+  "digestUnsubscribe": {
+    "pageTitle": "Unsubscribe from the daily summary",
+    "title": "Do you want to stop receiving the daily summary?",
+    "body": "We will no longer email you the new requests. You can turn it back on any time from My profile.",
+    "confirm": "Unsubscribe me",
+    "doneTitle": "Done, you will no longer receive the summary",
+    "doneBody": "We have turned off the daily summary of new requests. You can turn it back on from My profile.",
+    "invalidTitle": "This link is not valid",
+    "invalidBody": "The link is incomplete or has been altered. If you want to stop receiving the summary, turn it off in My profile.",
+    "goProfile": "Go to My profile"
   }
 }

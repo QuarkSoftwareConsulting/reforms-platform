@@ -128,3 +128,32 @@ def test_console_backend_is_refused_outside_development(environment: str) -> Non
 def test_sendgrid_backend_requires_key_and_sender(key: str, sender_address: str) -> None:
     with pytest.raises(ValueError, match=r"SENDGRID_API_KEY|EMAIL_FROM_ADDRESS"):
         Settings(email_backend="sendgrid", sendgrid_api_key=key, email_from_address=sender_address)
+
+
+async def test_extra_headers_travel_in_the_payload() -> None:
+    requests: list[httpx.Request] = []
+    message = EmailMessage(
+        to=Email("pro@example.com"),
+        subject="Resumen",
+        text="Hola",
+        headers={
+            "List-Unsubscribe": "<https://api.example.com/unsub?token=abc>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+    )
+
+    await sender(accepted, requests).send(message)
+
+    body = json.loads(requests[0].content)
+    assert body["headers"] == {
+        "List-Unsubscribe": "<https://api.example.com/unsub?token=abc>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+
+
+async def test_a_message_without_extra_headers_sends_no_headers_key() -> None:
+    requests: list[httpx.Request] = []
+
+    await sender(accepted, requests).send(MESSAGE)
+
+    assert "headers" not in json.loads(requests[0].content)

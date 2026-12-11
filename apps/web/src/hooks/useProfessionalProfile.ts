@@ -32,6 +32,7 @@ export interface ProfileValues {
   profilePhoto: Media | null;
   logo: Media | null;
   workPhotos: Media[];
+  dailyDigestEnabled: boolean;
 }
 
 /** Mensaje ya traducido de cada campo con error. */
@@ -106,6 +107,8 @@ function initialValues(professional: Professional | null): ProfileValues {
     profilePhoto: professional?.profile_photo ?? null,
     logo: professional?.logo ?? null,
     workPhotos: professional?.work_photos ?? [],
+    // Activado por defecto (decision D5): un perfil nuevo o un API sin el campo lo dejan activo.
+    dailyDigestEnabled: professional?.daily_digest_enabled ?? true,
   };
 }
 
@@ -237,6 +240,7 @@ export function useProfessionalProfile(): ProfessionalProfileState {
           profile_photo_key: values.profilePhoto?.key ?? null,
           logo_key: values.logo?.key ?? null,
           work_photo_keys: data.workPhotoKeys,
+          daily_digest_enabled: data.dailyDigestEnabled,
         },
         locale,
       );

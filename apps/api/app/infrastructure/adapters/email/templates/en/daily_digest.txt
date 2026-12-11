@@ -1,0 +1,19 @@
+Hello.
+
+{% if total == 1 %}1 new request has arrived{% else %}{{ total }} new requests have arrived{% endif %} that match your trades and work area:
+
+{% for lead in leads %}
+- {{ lead.title }}
+  {{ lead.category }} · {{ lead.place }} · Contact: {{ lead.price }}
+  {{ lead.url }}
+
+{% endfor %}
+{% if extra > 0 %}
+And {{ extra }} more in the list: {{ list_url }}
+
+{% endif %}
+You receive this summary because the daily new-request notice is turned on.
+To unsubscribe in one click: {{ unsubscribe_url }}
+You can also change it in My profile: {{ profile_url }}
+
+Voy a Reformar
