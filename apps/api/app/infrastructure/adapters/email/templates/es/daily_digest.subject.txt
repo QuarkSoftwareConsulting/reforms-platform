@@ -1,0 +1,1 @@
+{% if total == 1 %}Tienes 1 solicitud nueva en tu zona{% else %}Tienes {{ total }} solicitudes nuevas en tu zona{% endif %}

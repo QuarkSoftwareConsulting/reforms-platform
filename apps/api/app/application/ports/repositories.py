@@ -62,6 +62,12 @@ class LeadSearchFilters:
     En esos oficios solo ve las solicitudes de sus servicios o las que no indican
     ninguno; en el resto, todas. Sin servicios elegidos no se restringe nada.
     """
+    created_after: datetime | None = None
+    """Solo solicitudes publicadas despues de este instante (excluido)."""
+    created_until: datetime | None = None
+    """Solo solicitudes publicadas hasta este instante (incluido)."""
+    open_only: bool = False
+    """Excluye las agotadas: sin plaza no hay nada que ofrecer (resumen diario)."""
     limit: int = 20
     offset: int = 0
 
@@ -349,6 +355,14 @@ class ProfessionalRepositoryPort(ABC):
 
     @abstractmethod
     async def update(self, professional: Professional) -> Professional: ...
+
+    @abstractmethod
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        """Quienes tienen activado el resumen diario y aun pueden ver solicitudes.
+
+        Excluye a los rechazados y a quien no ha elegido ningun oficio: no tienen nada
+        que ver en el explorador. Orden estable (por fecha de alta) para repartir el envio.
+        """
 
     @abstractmethod
     async def list_admin(

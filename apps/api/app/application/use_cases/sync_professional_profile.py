@@ -152,6 +152,8 @@ class UpsertProfessionalProfile:
             professional.profile_photo_key = data.profile_photo_key
             professional.logo_key = data.logo_key
             professional.work_photo_keys = list(data.work_photo_keys)
+            if data.daily_digest_enabled is not None:
+                professional.daily_digest_enabled = data.daily_digest_enabled
             professional.set_identity(
                 professional_type=data.professional_type,
                 legal_name=data.legal_name,

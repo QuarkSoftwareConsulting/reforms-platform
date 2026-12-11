@@ -44,6 +44,7 @@ from app.application.ports.repositories import (
 from app.application.ports.storage_port import PresignedUpload, StoragePort
 from app.application.ports.token_verifier_port import AuthenticatedIdentity, TokenVerifierPort
 from app.application.ports.unit_of_work import UnitOfWork
+from app.application.ports.unsubscribe_token_port import UnsubscribeTokenPort
 
 __all__ = [
     "AdminLeadFilters",
@@ -92,5 +93,6 @@ __all__ = [
     "SubscriptionPriceRepositoryPort",
     "TokenVerifierPort",
     "UnitOfWork",
+    "UnsubscribeTokenPort",
     "UserRepositoryPort",
 ]

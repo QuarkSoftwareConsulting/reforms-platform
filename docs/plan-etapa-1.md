@@ -324,6 +324,11 @@ Pendiente:
 
 - Aviso a los profesionales de la zona al publicarse un lead (SMS, email o WhatsApp; el
   proveedor está sin decidir).
+- Hecho (2026-12-11): resumen diario por email a los profesionales (D5). Casilla "Recibir el
+  resumen diario de solicitudes nuevas" en "Mi perfil" (activada por defecto, también para los
+  existentes), enlace de baja sin sesión con token firmado, cabecera `List-Unsubscribe` de baja
+  en un clic y job diario (`send-daily-digest`). Ver `AGENTS.md` §4.15. Pendiente: que el
+  planificador externo lo llame cada día.
 - Correo al cliente con los profesionales que compraron: al llegar a 5 compras o a las
   24 h con los que haya.
 - Botón de WhatsApp tras la compra y "generar factura".

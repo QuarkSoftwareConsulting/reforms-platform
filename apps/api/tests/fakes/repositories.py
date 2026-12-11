@@ -199,6 +199,12 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             return False
         if filters.province and lead.location.province != filters.province:
             return False
+        if filters.open_only and lead.status is not LeadStatus.PUBLISHED:
+            return False
+        if filters.created_after is not None and lead.created_at <= filters.created_after:
+            return False
+        if filters.created_until is not None and lead.created_at > filters.created_until:
+            return False
         if (
             lead.category_id in filters.restricted_category_ids
             and lead.service_ids
@@ -641,6 +647,19 @@ class InMemoryProfessionalRepository(ProfessionalRepositoryPort):
         await _round_trip()
         self.items[professional.id] = professional
         return professional
+
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        await _round_trip()
+        return sorted(
+            (
+                p
+                for p in self.items.values()
+                if p.daily_digest_enabled
+                and p.is_ready_to_browse
+                and p.verification_status is not VerificationStatus.REJECTED
+            ),
+            key=lambda p: (p.created_at, str(p.id)),
+        )
 
     async def list_admin(
         self,

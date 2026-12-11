@@ -91,6 +91,7 @@ async def upsert_professional(
             profile_photo_key=payload.profile_photo_key,
             logo_key=payload.logo_key,
             work_photo_keys=payload.work_photo_keys,
+            daily_digest_enabled=payload.daily_digest_enabled,
         ),
     )
     return await _profile_out(container, professional, locale)

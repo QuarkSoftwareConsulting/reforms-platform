@@ -1,0 +1,19 @@
+Hola.
+
+{% if total == 1 %}Ha llegado 1 solicitud nueva{% else %}Han llegado {{ total }} solicitudes nuevas{% endif %} que encajan con tus oficios y tu zona de trabajo:
+
+{% for lead in leads %}
+- {{ lead.title }}
+  {{ lead.category }} · {{ lead.place }} · Contacto: {{ lead.price }}
+  {{ lead.url }}
+
+{% endfor %}
+{% if extra > 0 %}
+Y {{ extra }} más en el listado: {{ list_url }}
+
+{% endif %}
+Recibes este resumen porque tienes activado el aviso diario de solicitudes nuevas.
+Para darte de baja con un clic: {{ unsubscribe_url }}
+También puedes cambiarlo en Mi perfil: {{ profile_url }}
+
+Voy a Reformar

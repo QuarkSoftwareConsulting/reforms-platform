@@ -247,6 +247,13 @@ class ProfessionalRow(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str | None] = mapped_column(Text)
 
+    # --- Avisos ---
+    # El server_default activa el resumen para los perfiles que ya existian (D5).
+    daily_digest_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    daily_digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     user: Mapped[UserRow] = relationship(back_populates="professional")
     categories: Mapped[list[CategoryRow]] = relationship(
         secondary="professional_categories", lazy="selectin"

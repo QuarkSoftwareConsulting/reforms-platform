@@ -217,3 +217,40 @@ async def test_for_update_serializes_verification_decisions(
 
 async def test_for_update_of_an_unknown_professional_is_none(session: AsyncSession) -> None:
     assert await SqlAlchemyProfessionalRepository(session).get_for_update(uuid4()) is None
+
+
+async def test_daily_digest_choice_round_trips_and_defaults_to_on(
+    session: AsyncSession, madrid_carpenter: Professional
+) -> None:
+    repo = SqlAlchemyProfessionalRepository(session)
+    assert (await reload(session, madrid_carpenter)).daily_digest_enabled is True
+
+    madrid_carpenter.daily_digest_enabled = False
+    madrid_carpenter.daily_digest_last_sent_at = NOW
+    await repo.update(madrid_carpenter)
+    await session.commit()
+
+    loaded = await reload(session, madrid_carpenter)
+    assert loaded.daily_digest_enabled is False
+    assert loaded.daily_digest_last_sent_at == NOW
+
+
+async def test_digest_recipients_exclude_opt_outs_rejected_and_those_without_trades(
+    session: AsyncSession, madrid_carpenter: Professional
+) -> None:
+    repo = SqlAlchemyProfessionalRepository(session)
+    assert [p.id for p in await repo.list_daily_digest_recipients()] == [madrid_carpenter.id]
+
+    madrid_carpenter.verification_status = VerificationStatus.REJECTED
+    await repo.update(madrid_carpenter)
+    assert await repo.list_daily_digest_recipients() == []
+
+    madrid_carpenter.verification_status = VerificationStatus.APPROVED
+    madrid_carpenter.daily_digest_enabled = False
+    await repo.update(madrid_carpenter)
+    assert await repo.list_daily_digest_recipients() == []
+
+    madrid_carpenter.daily_digest_enabled = True
+    madrid_carpenter.category_ids = set()
+    await repo.update(madrid_carpenter)
+    assert await repo.list_daily_digest_recipients() == []

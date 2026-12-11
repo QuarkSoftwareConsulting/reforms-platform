@@ -308,6 +308,18 @@ seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**
 Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
 `cd apps/api && uv run python -m app.jobs.release_reservations`.
 
+**Resumen diario a los profesionales.** Cada profesional con el aviso activado (por defecto
+sí; casilla en "Mi perfil") recibe un correo con las solicitudes nuevas de sus oficios y su
+zona desde el último resumen. Se programa igual que la liberación de reservas, **una vez al
+día**: `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token` (responde
+`200 {"sent": N, "skipped": N, "failed": N}`) o
+`cd apps/api && uv run python -m app.jobs.send_daily_digest`. Es seguro repetirlo: cada
+profesional avanza su propio "último envío", así que una segunda pasada no duplica correos.
+Cada correo lleva el enlace de baja (`/{locale}/baja-resumen?token=…`, sin sesión) y la
+cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/daily-digest/unsubscribe`).
+En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin
+ellas el API no arranca.
+
 Una reserva propia vencida también se cierra al reintentar la compra del mismo lead. Si
 esa compra falla después (cupo lleno, cuenta inactiva, deuda), el cierre se revierte con
 la transacción y lo hace la siguiente ejecución del job.

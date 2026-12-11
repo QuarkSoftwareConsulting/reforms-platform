@@ -396,3 +396,38 @@ class TestServiceFilter:
 
         everything = LeadSearchFilters(category_ids={carpentry.id}, center=MADRID, radius_km=25)
         assert await repo.count(everything) == 3
+
+
+class TestDigestWindow:
+    """Filtros del resumen diario: ventana de fechas y solo solicitudes abiertas."""
+
+    async def test_created_window_is_exclusive_at_the_start_and_inclusive_at_the_end(
+        self, session: AsyncSession, carpentry: Category
+    ) -> None:
+        start = NOW
+        end = NOW + timedelta(hours=24)
+        edge_start = await store_lead(session, carpentry, created_at=start)
+        inside = await store_lead(session, carpentry, created_at=start + timedelta(hours=1))
+        edge_end = await store_lead(session, carpentry, created_at=end)
+        await store_lead(session, carpentry, created_at=end + timedelta(seconds=1))
+        repo = SqlAlchemyLeadRepository(session)
+        filters = LeadSearchFilters(created_after=start, created_until=end)
+
+        found = {row.lead.id for row in await repo.search(filters)}
+
+        assert found == {inside.id, edge_end.id}
+        assert edge_start.id not in found
+        assert await repo.count(filters) == 2
+
+    async def test_open_only_leaves_out_exhausted_requests(
+        self, session: AsyncSession, carpentry: Category
+    ) -> None:
+        open_lead = await store_lead(session, carpentry)
+        await store_lead(session, carpentry, status=LeadStatus.EXHAUSTED, purchases_count=3)
+        repo = SqlAlchemyLeadRepository(session)
+
+        everything = await repo.count(LeadSearchFilters())
+        only_open = await repo.search(LeadSearchFilters(open_only=True))
+
+        assert everything == 2
+        assert [row.lead.id for row in only_open] == [open_lead.id]

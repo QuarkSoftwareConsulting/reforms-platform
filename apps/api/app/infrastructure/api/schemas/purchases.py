@@ -42,6 +42,12 @@ class ReleasedReservationsOut(ApiModel):
     released: int
 
 
+class DailyDigestReportOut(ApiModel):
+    sent: int
+    skipped: int
+    failed: int
+
+
 class WebhookAckOut(ApiModel):
     received: bool
     handled: bool
