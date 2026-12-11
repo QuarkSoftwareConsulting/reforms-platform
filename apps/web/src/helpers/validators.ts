@@ -156,6 +156,7 @@ export const professionalProfileSchema = z
       .refine((value) => value === null || taxIdKind(value) !== null, "taxIdInvalid"),
     address: optionalText(300, "addressTooLong"),
     workPhotoKeys: z.array(z.string()).max(MAX_WORK_PHOTOS, "tooManyWorkPhotos"),
+    dailyDigestEnabled: z.boolean().default(true),
   })
   .refine(
     (values) =>

@@ -425,7 +425,8 @@
       "trades": "Oficios y servicios",
       "registration": "Datos de alta",
       "media": "Fotos",
-      "documents": "Documentos"
+      "documents": "Documentos",
+      "notifications": "Avisos"
     },
     "servicesLabel": "Servicios que ofreces en {category}",
     "servicesHint": "Opcional. Si no marcas ninguno, verás todas las solicitudes de este oficio.",
@@ -507,7 +508,9 @@
       "bannerPending": "Estamos revisando tu alta. Puedes ver solicitudes, pero comprarlas solo cuando la aprobemos.",
       "bannerIncomplete": "Completa tu alta y envíala a revisión para poder comprar contactos.",
       "bannerCta": "Completar alta"
-    }
+    },
+    "dailyDigestLabel": "Recibir el resumen diario de solicitudes nuevas",
+    "dailyDigestHint": "Un correo al día con las solicitudes nuevas de tus oficios y tu zona. Puedes desactivarlo aquí o desde el enlace de baja de cada correo."
   },
   "auth": {
     "loginTitle": "Inicia sesión",
@@ -933,7 +936,8 @@
     "CATALOG_ITEM_IN_USE": "No se puede borrar porque lo usan solicitudes o profesionales. Desactívalo en su lugar.",
     "SERVICE_NOT_FOUND": "Ese servicio ya no existe. Recarga la página.",
     "SUBSCRIPTION_NOT_AVAILABLE": "La mensualidad todavía no está disponible. Inténtalo más tarde.",
-    "FEATURED_SERVICE_NEEDS_IMAGE": "Un servicio destacado en la landing necesita su foto. Súbela antes de guardar."
+    "FEATURED_SERVICE_NEEDS_IMAGE": "Un servicio destacado en la landing necesita su foto. Súbela antes de guardar.",
+    "INVALID_UNSUBSCRIBE_TOKEN": "El enlace de baja no es válido. Desactiva el resumen desde Mi perfil."
   },
   "validation": {
     "categoryRequired": "Elige un oficio.",
@@ -989,5 +993,16 @@
     "catalogPhotoRequired": "Sube la foto para poder destacarlo en la landing.",
     "catalogPhotoType": "La foto debe ser JPG, PNG o WebP.",
     "catalogPhotoSize": "La foto no puede superar 5 MB."
+  },
+  "digestUnsubscribe": {
+    "pageTitle": "Baja del resumen diario",
+    "title": "¿Quieres dejar de recibir el resumen diario?",
+    "body": "No te enviaremos más correos con las solicitudes nuevas. Puedes volver a activarlo cuando quieras desde Mi perfil.",
+    "confirm": "Darme de baja",
+    "doneTitle": "Listo, no recibirás más resúmenes",
+    "doneBody": "Hemos desactivado el resumen diario de solicitudes nuevas. Puedes volver a activarlo desde Mi perfil.",
+    "invalidTitle": "Este enlace no es válido",
+    "invalidBody": "El enlace está incompleto o ha sido modificado. Si quieres dejar de recibir el resumen, desactívalo en Mi perfil.",
+    "goProfile": "Ir a Mi perfil"
   }
 }

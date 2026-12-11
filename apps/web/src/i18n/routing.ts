@@ -29,6 +29,8 @@ export const routes = {
   forgotPassword: "/recuperar-contrasena",
   // Destino de los enlaces de los correos de cuenta: el backend lo repite en `ACTION_PATH`.
   accountAction: "/cuenta/accion",
+  // Destino del enlace de baja del resumen diario; el backend lo repite en `WEB_UNSUBSCRIBE_PATH`.
+  unsubscribeDigest: "/baja-resumen",
   admin: "/admin",
 } as const;
 
