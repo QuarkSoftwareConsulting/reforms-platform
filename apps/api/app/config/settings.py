@@ -22,6 +22,7 @@ def _is_unset(value: str) -> bool:
 
 
 CRON_TOKEN_MIN_LENGTH = 32
+MCP_STATIC_TOKEN_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -82,6 +83,11 @@ class Settings(BaseSettings):
     # Secreto de `X-Cron-Token` para los endpoints /internal/jobs/*. Vacio = esos
     # endpoints responden 404 (apagados).
     cron_token: str = ""
+
+    # ------------------------------- Servidor MCP ------------------------
+    # Prototipo de solo lectura en /mcp para consultar el panel desde un chat. Vacio = la
+    # ruta no existe. Es un secreto compartido sin usuario: solo development y test.
+    mcp_static_token: str = ""
 
     # ------------------------------- Twilio ------------------------------
     # API Key (SID `SK...` + secreto) y el servicio de Verify (`VA...`).
@@ -179,6 +185,28 @@ class Settings(BaseSettings):
                 "(openssl rand -hex 32)"
             )
         return value
+
+    @field_validator("mcp_static_token")
+    @classmethod
+    def _clean_mcp_static_token(cls, value: str) -> str:
+        value = value.strip()
+        if value and len(value) < MCP_STATIC_TOKEN_MIN_LENGTH:
+            raise ValueError(
+                f"MCP_STATIC_TOKEN debe tener al menos {MCP_STATIC_TOKEN_MIN_LENGTH} caracteres "
+                "(openssl rand -hex 32)"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_mcp(self) -> Settings:
+        # Quien tenga el token ve datos de administracion sin iniciar sesion, y no queda
+        # rastro de que admin pregunto. Fuera de local hace falta OAuth con el usuario real.
+        if self.mcp_static_token and self.environment not in {"development", "test"}:
+            raise ValueError(
+                "MCP_STATIC_TOKEN solo se permite en development y test: en "
+                f"{self.environment} el servidor MCP necesita OAuth con usuario"
+            )
+        return self
 
     @model_validator(mode="after")
     def _validate_email(self) -> Settings:

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from sqlalchemy import text
 
 from app.config import Settings, get_settings
@@ -33,6 +34,7 @@ from app.infrastructure.api.middlewares.error_handler import register_exception_
 from app.infrastructure.api.middlewares.request_context import RequestContextMiddleware
 from app.infrastructure.api.schemas.common import HealthOut
 from app.infrastructure.api.v1 import api_router
+from app.infrastructure.mcp import mount_mcp
 
 logger = structlog.get_logger(__name__)
 
@@ -83,14 +85,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ayuda="README, seccion 'Pagos en local' (stripe listen --print-secret)",
         )
     app.state.infrastructure = await asyncio.to_thread(build_infrastructure, settings)
+    mcp_sessions: StreamableHTTPSessionManager | None = app.state.mcp_sessions
     logger.info(
         "api_iniciada",
         environment=settings.environment,
         lead_cap=settings.lead_max_purchases,
         auth_emulator=settings.uses_auth_emulator,
+        mcp=mcp_sessions is not None,
     )
     try:
-        yield
+        async with AsyncExitStack() as stack:
+            # Starlette no ejecuta el lifespan de una ruta: el gestor del MCP se arranca aqui.
+            if mcp_sessions is not None:
+                await stack.enter_async_context(mcp_sessions.run())
+            yield
     finally:
         await app.state.infrastructure.engine.dispose()
         logger.info("api_detenida")
@@ -125,6 +133,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.api_prefix)
+    app.state.mcp_sessions = (
+        mount_mcp(app, token=settings.mcp_static_token) if settings.mcp_static_token else None
+    )
 
     @app.get("/health", response_model=HealthOut, tags=["ops"])
     async def health() -> HealthOut:

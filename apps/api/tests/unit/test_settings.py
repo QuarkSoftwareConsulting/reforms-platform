@@ -83,6 +83,27 @@ class TestCronToken:
             Settings(_env_file=None, cron_token="a" * 31)
 
 
+class TestMcpStaticToken:
+    """Un token compartido no identifica a ningun admin: solo vale en local."""
+
+    def test_empty_token_keeps_the_route_off(self) -> None:
+        assert Settings(_env_file=None, mcp_static_token=" \n").mcp_static_token == ""
+
+    def test_short_token_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="MCP_STATIC_TOKEN"):
+            Settings(_env_file=None, mcp_static_token="a" * 31)
+
+    @pytest.mark.parametrize("environment", ["development", "test"])
+    def test_is_allowed_locally(self, environment: str) -> None:
+        settings = Settings(_env_file=None, environment=environment, mcp_static_token="a" * 32)
+        assert settings.mcp_static_token == "a" * 32
+
+    @pytest.mark.parametrize("environment", ["staging", "production"])
+    def test_is_refused_outside_local(self, environment: str) -> None:
+        with pytest.raises(ValueError, match="OAuth"):
+            Settings(_env_file=None, environment=environment, mcp_static_token="a" * 32)
+
+
 class TestPublicWebUrl:
     """Los enlaces de los correos salen de `PUBLIC_WEB_URL`: en cada entorno, su dominio."""
 
