@@ -25,6 +25,9 @@ logger = structlog.get_logger(__name__)
 async def main() -> int:
     settings = get_settings()
     configure_logging(level=settings.log_level, json_output=settings.is_production)
+    # Las mismas comprobaciones que el API al arrancar: con la configuracion incompleta los
+    # enlaces de baja apuntarian a localhost o se podrian falsificar.
+    settings.assert_production_ready()
     infra = build_infrastructure(settings)
 
     try:
