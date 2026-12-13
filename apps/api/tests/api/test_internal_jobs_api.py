@@ -114,3 +114,22 @@ class TestSendNotifications:
         fake_clock.advance(minutes=5)
         assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 1
         assert len(fake_email_sender.sent) == 2
+
+
+class TestSendClientNotices:
+    """Issue #83: el planificador lo llama cada hora."""
+
+    URL = "/internal/jobs/send-client-notices"
+
+    async def test_requires_the_cron_token(self, api: AsyncClient, api_settings: Settings) -> None:
+        api_settings.cron_token = TOKEN
+        assert (await api.post(self.URL)).status_code == 401
+        assert (await api.post(self.URL, headers={"X-Cron-Token": "otro"})).status_code == 401
+
+    async def test_returns_only_counters(self, api: AsyncClient, api_settings: Settings) -> None:
+        api_settings.cron_token = TOKEN
+
+        response = await api.post(self.URL, headers={"X-Cron-Token": TOKEN})
+
+        assert response.status_code == 200
+        assert response.json() == {"queued": 0, "skipped": 0, "failed": 0}

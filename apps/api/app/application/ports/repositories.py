@@ -211,6 +211,21 @@ class LeadRepositoryPort(ABC):
         Solo devuelve los dias con datos; `amount_by_currency` va vacio.
         """
 
+    @abstractmethod
+    async def list_awaiting_client_notice(
+        self,
+        *,
+        published_from: datetime,
+        published_until: datetime,
+        notice_kind: str,
+        limit: int,
+    ) -> list[UUID]:
+        """Leads que esperan el aviso al cliente de las 24 h (issue #83), los mas viejos antes.
+
+        Publicados en `[published_from, published_until]`, con email del cliente, con al
+        menos una compra pagada y sin un correo `notice_kind` con su id en la cola.
+        """
+
 
 class PurchaseRepositoryPort(ABC):
     @abstractmethod

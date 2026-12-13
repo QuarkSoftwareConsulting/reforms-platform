@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, case, exists, func, or_, select
+from sqlalchemy import Select, String, case, cast, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -29,6 +29,7 @@ from app.infrastructure.adapters.db.models import (
     LeadPurchaseRow,
     LeadRow,
     LeadServiceRow,
+    OutboundEmailRow,
 )
 
 # Relaciones que el mapeo a dominio lee siempre; cargarlas de antemano evita la carga
@@ -252,6 +253,38 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
 
     async def daily_created(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         return await daily_counts(self._session, at=LeadRow.created_at, start=start, end=end, tz=tz)
+
+    async def list_awaiting_client_notice(
+        self,
+        *,
+        published_from: datetime,
+        published_until: datetime,
+        notice_kind: str,
+        limit: int,
+    ) -> list[UUID]:
+        paid = exists().where(
+            LeadPurchaseRow.lead_id == LeadRow.id,
+            LeadPurchaseRow.status == PurchaseStatus.PAID,
+        )
+        # La clave del aviso es el id del lead en texto (`str(UUID)`), igual que el
+        # `uuid::text` de Postgres: minusculas y con guiones.
+        noticed = exists().where(
+            OutboundEmailRow.kind == notice_kind,
+            OutboundEmailRow.business_key == cast(LeadRow.id, String),
+        )
+        stmt = (
+            select(LeadRow.id)
+            .where(
+                LeadRow.published_at >= published_from,
+                LeadRow.published_at <= published_until,
+                LeadRow.client_email.is_not(None),
+                paid,
+                ~noticed,
+            )
+            .order_by(LeadRow.published_at, LeadRow.id)
+            .limit(limit)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
 
     async def open_prices(self) -> list[OpenLeadPrice]:
         stmt = (

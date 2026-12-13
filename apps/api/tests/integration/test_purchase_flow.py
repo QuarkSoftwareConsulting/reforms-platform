@@ -21,7 +21,9 @@ from app.application.use_cases import (
     ApplyChargeback,
     ApplySubscriptionEvent,
     CreditLedgerService,
+    EmailOutbox,
     HandlePaymentEvent,
+    NotifyClientLeadCompleted,
     StartLeadPurchase,
 )
 from app.domain.exceptions import LeadCapReachedError
@@ -44,6 +46,7 @@ from app.infrastructure.adapters.db.repositories import (
     SqlAlchemyCreditLedgerRepository,
     SqlAlchemyInvoiceRepository,
     SqlAlchemyLeadRepository,
+    SqlAlchemyOutboundEmailRepository,
     SqlAlchemyProcessedEventRepository,
     SqlAlchemyProfessionalAccountRepository,
     SqlAlchemyProfessionalRepository,
@@ -51,6 +54,7 @@ from app.infrastructure.adapters.db.repositories import (
     SqlAlchemyUserRepository,
 )
 from app.infrastructure.adapters.db.session import SqlAlchemyUnitOfWork
+from app.infrastructure.adapters.email import JinjaEmailTemplates
 from tests.factories import MADRID, make_account, make_lead
 from tests.fakes import FakeClock, FakePaymentGateway
 
@@ -64,6 +68,17 @@ def credit_service(session: AsyncSession) -> CreditLedgerService:
         accounts=SqlAlchemyProfessionalAccountRepository(session),
         ledger=SqlAlchemyCreditLedgerRepository(session),
         ids=Uuid4Generator(),
+    )
+
+
+def lead_completed_notice(session: AsyncSession, clock: FakeClock) -> NotifyClientLeadCompleted:
+    return NotifyClientLeadCompleted(
+        purchases=SqlAlchemyPurchaseRepository(session),
+        professionals=SqlAlchemyProfessionalRepository(session),
+        outbox=EmailOutbox(
+            emails=SqlAlchemyOutboundEmailRepository(session), clock=clock, ids=Uuid4Generator()
+        ),
+        templates=JinjaEmailTemplates(public_web_url=WEB_URL),
     )
 
 
@@ -108,6 +123,7 @@ def purchase_use_case(
         # UUID reales: dos casos de uso en conexiones paralelas no deben repetir ids.
         ids=Uuid4Generator(),
         uow=SqlAlchemyUnitOfWork(session),
+        lead_completed=lead_completed_notice(session, clock),
         web_base_url=WEB_URL,
         reservation_ttl_minutes=30,
     )
@@ -135,6 +151,7 @@ def webhook_use_case(session: AsyncSession, clock: FakeClock, gateway: FakePayme
             credit=credit_service(session),
             clock=clock,
         ),
+        lead_completed=lead_completed_notice(session, clock),
     )
 
 

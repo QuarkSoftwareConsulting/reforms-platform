@@ -165,6 +165,7 @@ class InMemoryLeadRepository(LeadRepositoryPort):
         self._locks: dict[UUID, asyncio.Lock] = {}
         self.uow = uow
         self.purchase_index: PurchaseRepositoryPort | None = None
+        self.outbox_index: InMemoryOutboundEmailRepository | None = None
         self.lock_waits = 0
 
     async def add(self, lead: Lead) -> Lead:
@@ -291,6 +292,33 @@ class InMemoryLeadRepository(LeadRepositoryPort):
                 and (filters.source is None or lead.source is filters.source)
             ]
         )
+
+    async def list_awaiting_client_notice(
+        self,
+        *,
+        published_from: datetime,
+        published_until: datetime,
+        notice_kind: str,
+        limit: int,
+    ) -> list[UUID]:
+        await _round_trip()
+        purchases: dict[UUID, Purchase] = getattr(self.purchase_index, "items", {})
+        emails = self.outbox_index.items.values() if self.outbox_index is not None else ()
+        noticed = {e.business_key for e in emails if e.kind == notice_kind}
+        paid = {p.lead_id for p in purchases.values() if p.status is PurchaseStatus.PAID}
+        rows = sorted(
+            (
+                lead
+                for lead in self.items.values()
+                if lead.published_at is not None
+                and published_from <= lead.published_at <= published_until
+                and lead.contact.email is not None
+                and lead.id in paid
+                and str(lead.id) not in noticed
+            ),
+            key=lambda lead: (lead.published_at, str(lead.id)),
+        )
+        return [lead.id for lead in rows[:limit]]
 
     async def daily_created(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         await _round_trip()

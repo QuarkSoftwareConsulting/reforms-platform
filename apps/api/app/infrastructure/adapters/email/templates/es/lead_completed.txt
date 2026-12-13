@@ -1,0 +1,10 @@
+{% from "es/_professional_labels.txt" import PROFESSIONAL_TYPES -%}
+Hola, {{ client_first_name }}.
+
+{% if complete %}Ya están cubiertas todas las plazas de tu solicitud "{{ lead_title }}". Estos son los profesionales que tienen tus datos y te van a contactar:{% else %}Han pasado 24 horas desde que publicaste tu solicitud "{{ lead_title }}". Estos son los profesionales que la han comprado hasta ahora y te van a contactar:{% endif %}
+
+{% for pro in professionals %}
+- {{ pro.name }}{% if pro.type %} · {{ PROFESSIONAL_TYPES.get(pro.type, pro.type) }}{% endif %} · Móvil: {{ pro.phone }}
+{% endfor %}
+
+Voy a Reformar

@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.infrastructure.api.dependencies import ContainerDep, InfraDep
 from app.infrastructure.api.schemas.purchases import (
+    ClientNoticeReportOut,
     DailyDigestReportOut,
     DeliveredEmailsOut,
     ReleasedReservationsOut,
@@ -72,6 +73,21 @@ async def send_daily_digest(container: ContainerDep) -> DailyDigestReportOut:
     )
     # Solo contadores: ni destinatarios ni solicitudes salen por aqui.
     return DailyDigestReportOut(queued=report.queued, skipped=report.skipped, failed=report.failed)
+
+
+@router.post("/send-client-notices", response_model=ClientNoticeReportOut)
+async def send_client_notices(container: ContainerDep) -> ClientNoticeReportOut:
+    """Mismo caso de uso que `python -m app.jobs.send_client_notices`."""
+    report = await container.send_client_notices.execute()
+    logger.info(
+        "aviso_cliente_24h_encolado",
+        queued=report.queued,
+        skipped=report.skipped,
+        failed=report.failed,
+        origin="http",
+    )
+    # Solo contadores: ni leads ni clientes salen por aqui.
+    return ClientNoticeReportOut(queued=report.queued, skipped=report.skipped, failed=report.failed)
 
 
 @router.post("/send-notifications", response_model=DeliveredEmailsOut)

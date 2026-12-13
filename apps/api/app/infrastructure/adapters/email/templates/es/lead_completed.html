@@ -1,0 +1,20 @@
+{% extends "es/_base.html" %}
+{% from "es/_professional_labels.txt" import PROFESSIONAL_TYPES -%}
+{% block title %}Los profesionales que te van a contactar{% endblock %}
+{% block preheader %}{% if complete %}Ya están cubiertas todas las plazas de tu solicitud.{% else %}Estos son los profesionales que han comprado tu solicitud hasta ahora.{% endif %}{% endblock %}
+{% block heading %}Los profesionales que te van a contactar{% endblock %}
+{% block content %}
+<p style="margin:0 0 14px;">Hola, {{ client_first_name }}.</p>
+<p style="margin:0 0 20px;">{% if complete %}Ya están cubiertas todas las plazas de tu solicitud «{{ lead_title }}». Estos son los profesionales que tienen tus datos y te van a contactar:{% else %}Han pasado 24 horas desde que publicaste tu solicitud «{{ lead_title }}». Estos son los profesionales que la han comprado hasta ahora y te van a contactar:{% endif %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e6e9ee;border-radius:10px;">
+  {% for pro in professionals %}
+  <tr>
+    <td style="padding:14px 16px;{% if not loop.last %}border-bottom:1px solid #eef1f5;{% endif %}font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937;">
+      <strong>{{ pro.name }}</strong><br>
+      <span style="font-size:13px;color:#6b7280;">{% if pro.type %}{{ PROFESSIONAL_TYPES.get(pro.type, pro.type) }} · {% endif %}Móvil: {{ pro.phone }}</span>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
+{% block action_row %}{% endblock %}
