@@ -107,7 +107,7 @@ function initialValues(professional: Professional | null): ProfileValues {
     profilePhoto: professional?.profile_photo ?? null,
     logo: professional?.logo ?? null,
     workPhotos: professional?.work_photos ?? [],
-    // Activado por defecto (decision D5): un perfil nuevo o un API sin el campo lo dejan activo.
+    // Desactivado por defecto (decision D5): un perfil nuevo o un API sin el campo lo dejan apagado.
     dailyDigestEnabled: professional?.daily_digest_enabled ?? false,
   };
 }

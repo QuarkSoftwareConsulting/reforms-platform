@@ -115,6 +115,11 @@ class TestWindow:
         assert (start, end) == (YESTERDAY_NOON, TODAY_NOON)
         assert day.isoformat() == "2026-03-01"
 
+    def test_the_autumn_time_change_window_spans_25_hours(self) -> None:
+        start, end, _ = digest_window(datetime(2026, 10, 25, 12, 5, tzinfo=MADRID))
+
+        assert end.astimezone(UTC) - start.astimezone(UTC) == timedelta(hours=25)
+
     def test_it_follows_madrid_time_across_the_summer_time_change(self) -> None:
         # El 29 de marzo de 2026 Madrid pasa a CEST: las 12:00 son las 10:00 UTC.
         start, end, day = digest_window(datetime(2026, 3, 29, 10, 5, tzinfo=UTC))
@@ -244,6 +249,16 @@ class TestRecipients:
 
         await run_digest(world)
 
+        assert world.email_sender.sent == []
+
+    async def test_with_balance_but_debt_gets_nothing(self, world: World, setup: Setup) -> None:
+        # La deuda bloquea por si sola, aunque quede saldo (D2).
+        setup.add_lead()
+        world.add_account(setup.professional, balance_cents=5000, debt_cents=100)
+
+        report = await run_digest(world)
+
+        assert report.queued == 0
         assert world.email_sender.sent == []
 
     async def test_without_an_account_gets_nothing(self, world: World, setup: Setup) -> None:
