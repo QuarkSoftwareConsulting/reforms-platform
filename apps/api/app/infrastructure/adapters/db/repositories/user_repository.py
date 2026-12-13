@@ -201,7 +201,7 @@ class SqlAlchemyProfessionalRepository(ProfessionalRepositoryPort):
             .options(*_PROFESSIONAL_RELATIONS)
             .where(
                 ProfessionalRow.daily_digest_enabled.is_(True),
-                ProfessionalRow.verification_status != VerificationStatus.REJECTED,
+                ProfessionalRow.verification_status == VerificationStatus.APPROVED,
                 has_category,
             )
             .order_by(ProfessionalRow.created_at, ProfessionalRow.id)

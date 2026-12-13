@@ -18,7 +18,13 @@ from app.application.use_cases.daily_digest import (
     digest_window,
 )
 from app.domain.exceptions import InvalidUnsubscribeTokenError
-from app.domain.models import LeadStatus, Professional, User, VerificationStatus
+from app.domain.models import (
+    LeadStatus,
+    Professional,
+    SubscriptionStatus,
+    User,
+    VerificationStatus,
+)
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.email import HmacUnsubscribeTokens
 from tests.conftest import API_URL, WEB_URL, World
@@ -67,8 +73,9 @@ def _email(value: str) -> Email:
 
 
 def _add_subscriber(world: World, **kwargs: object) -> Professional:
-    """Profesional que ya activo el resumen desde su perfil (desactivado por defecto, D5)."""
+    """Profesional que puede comprar y activo el resumen (desactivado por defecto, D5)."""
     kwargs.setdefault("daily_digest_enabled", True)
+    kwargs.setdefault("balance_cents", 5000)
     return world.add_professional(**kwargs)
 
 
@@ -206,6 +213,67 @@ class TestOncePerDay:
         assert report.queued == 1
         assert world.email_sender.sent == []
         assert len(world.outbound_emails.items) == 1
+
+
+class TestRecipients:
+    """D2: solo quien puede comprar: alta aprobada, saldo > 0, sin deuda y aviso activado."""
+
+    @pytest.mark.parametrize("status", [VerificationStatus.INCOMPLETE, VerificationStatus.PENDING])
+    async def test_an_unapproved_signup_gets_nothing(
+        self, world: World, setup: Setup, status: VerificationStatus
+    ) -> None:
+        setup.add_lead()
+        setup.stored().verification_status = status
+
+        report = await run_digest(world)
+
+        assert report.queued == 0
+        assert world.email_sender.sent == []
+
+    async def test_without_balance_gets_nothing(self, world: World, setup: Setup) -> None:
+        setup.add_lead()
+        world.add_account(setup.professional, balance_cents=0)
+
+        await run_digest(world)
+
+        assert world.email_sender.sent == []
+
+    async def test_with_debt_gets_nothing(self, world: World, setup: Setup) -> None:
+        setup.add_lead()
+        world.add_account(setup.professional, balance_cents=0, debt_cents=1500)
+
+        await run_digest(world)
+
+        assert world.email_sender.sent == []
+
+    async def test_without_an_account_gets_nothing(self, world: World, setup: Setup) -> None:
+        setup.add_lead()
+        del world.accounts.items[setup.professional.id]
+
+        await run_digest(world)
+
+        assert world.email_sender.sent == []
+
+    async def test_who_has_not_turned_it_on_gets_nothing(self, world: World, setup: Setup) -> None:
+        setup.add_lead()
+        setup.stored().daily_digest_enabled = False
+
+        await run_digest(world)
+
+        assert world.email_sender.sent == []
+
+    async def test_an_approved_professional_with_balance_and_no_debt_gets_it(
+        self, world: World, setup: Setup
+    ) -> None:
+        # Supuesto D2 de la issue, por confirmar: no se exige la recarga mensual al dia.
+        setup.add_lead()
+        world.add_account(
+            setup.professional, balance_cents=1, subscription_status=SubscriptionStatus.NONE
+        )
+
+        await run_digest(world)
+
+        assert [m.to.value for m in world.email_sender.sent] == ["pro@example.com"]
 
 
 class TestSending:

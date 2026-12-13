@@ -112,6 +112,15 @@ class ProfessionalAccount:
     def debt(self) -> Money:
         return Money(self.debt_cents, self.currency)
 
+    @property
+    def has_spendable_balance(self) -> bool:
+        """Saldo disponible y sin deuda: puede pagar una solicitud con lo que tiene.
+
+        Es la condicion de cuenta del resumen diario (issue #81, D2): invitar a comprar a
+        quien no puede pagar solo le lleva a un error al pulsar "comprar".
+        """
+        return self.balance.amount_cents > 0 and self.debt_cents == 0
+
     def assert_can_purchase(self, now: datetime) -> None:
         if not self.is_active(now):
             raise SubscriptionRequiredError()

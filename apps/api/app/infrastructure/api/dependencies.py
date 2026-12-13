@@ -345,6 +345,7 @@ class RequestContainer:
     def send_daily_digest(self) -> SendDailyDigest:
         return SendDailyDigest(
             professionals=self.professionals,
+            accounts=self.accounts,
             users=self.users,
             leads=self.leads,
             categories=self.categories,

@@ -309,8 +309,9 @@ seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**
 Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
 `cd apps/api && uv run python -m app.jobs.release_reservations`.
 
-**Resumen diario a los profesionales.** Cada profesional con el aviso activado (viene
-desactivado y se activa con la casilla de "Mi perfil") recibe un correo con las solicitudes
+**Resumen diario a los profesionales.** Lo recibe solo quien puede comprar: aviso activado
+(viene desactivado y se activa con la casilla de "Mi perfil"), alta aprobada, saldo
+disponible y sin deuda; la recarga al día no se exige. Es un correo con las solicitudes
 de sus oficios y su zona publicadas entre las **12:00 de ayer (incluida) y las 12:00 de hoy
 (excluida), hora de Madrid**. La ventana solo depende del día del envío: si el cron arranca
 tarde, no cambia lo que entra. Se programa **a las 12:00 en la zona `Europe/Madrid`** (no en

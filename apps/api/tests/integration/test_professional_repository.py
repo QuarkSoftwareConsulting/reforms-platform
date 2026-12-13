@@ -237,7 +237,7 @@ async def test_daily_digest_choice_round_trips_and_defaults_to_off(
     assert (await reload(session, madrid_carpenter)).daily_digest_enabled is False
 
 
-async def test_digest_recipients_exclude_opt_outs_rejected_and_those_without_trades(
+async def test_digest_recipients_exclude_opt_outs_unapproved_and_those_without_trades(
     session: AsyncSession, madrid_carpenter: Professional
 ) -> None:
     repo = SqlAlchemyProfessionalRepository(session)
@@ -247,9 +247,14 @@ async def test_digest_recipients_exclude_opt_outs_rejected_and_those_without_tra
     await repo.update(madrid_carpenter)
     assert [p.id for p in await repo.list_daily_digest_recipients()] == [madrid_carpenter.id]
 
-    madrid_carpenter.verification_status = VerificationStatus.REJECTED
-    await repo.update(madrid_carpenter)
-    assert await repo.list_daily_digest_recipients() == []
+    for status in (
+        VerificationStatus.REJECTED,
+        VerificationStatus.PENDING,
+        VerificationStatus.INCOMPLETE,
+    ):
+        madrid_carpenter.verification_status = status
+        await repo.update(madrid_carpenter)
+        assert await repo.list_daily_digest_recipients() == [], status
 
     madrid_carpenter.verification_status = VerificationStatus.APPROVED
     madrid_carpenter.daily_digest_enabled = False

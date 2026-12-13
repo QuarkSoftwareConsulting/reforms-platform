@@ -388,10 +388,11 @@ class ProfessionalRepositoryPort(ABC):
 
     @abstractmethod
     async def list_daily_digest_recipients(self) -> list[Professional]:
-        """Quienes tienen activado el resumen diario y aun pueden ver solicitudes.
+        """Quienes tienen activado el resumen diario, con el alta aprobada y algun oficio.
 
-        Excluye a los rechazados y a quien no ha elegido ningun oficio: no tienen nada
-        que ver en el explorador. Orden estable (por fecha de alta) para repartir el envio.
+        Solo el alta aprobada puede comprar (F02), y sin oficios no hay nada que ofrecer.
+        El saldo y la deuda los comprueba el caso de uso con la cuenta. Orden estable (por
+        fecha de alta) para repartir el envio.
         """
 
     @abstractmethod

@@ -7,6 +7,8 @@ destinatarios es `list_daily_digest_recipients`, que filtra por la preferencia.
 Reglas que no se deben deshacer:
 - El resumen solo muestra lo que el explorador ya muestra antes de pagar (titulo, oficio,
   ciudad, precio): nunca nombre, telefono ni email del cliente (AGENTS.md 4.4).
+- Destinatarios (issue #81, D2): solo quien puede comprar. Aviso activado, alta aprobada,
+  saldo > 0 y sin deuda; la recarga al dia no se exige (supuesto D2, por confirmar).
 - Ventana fija (issue #81, D4): entran las solicitudes publicadas entre las 12:00 de
   ayer (incluida) y las 12:00 de hoy (excluida), hora de Madrid. Solo depende del dia
   del envio, no de la hora real de ejecucion ni de envios anteriores.
@@ -33,6 +35,7 @@ from app.application.ports import (
     LeadRepositoryPort,
     LeadSearchFilters,
     LeadSearchRow,
+    ProfessionalAccountRepositoryPort,
     ProfessionalRepositoryPort,
     UnitOfWork,
     UnsubscribeTokenPort,
@@ -142,6 +145,7 @@ class DigestReport:
 @dataclass(slots=True)
 class SendDailyDigest:
     professionals: ProfessionalRepositoryPort
+    accounts: ProfessionalAccountRepositoryPort
     users: UserRepositoryPort
     leads: LeadRepositoryPort
     categories: CategoryRepositoryPort
@@ -169,7 +173,10 @@ class SendDailyDigest:
     async def _enqueue_for(
         self, professional: Professional, *, start: datetime, end: datetime, day: date
     ) -> bool:
-        """`True` si se encolo; `False` si no habia nada que contar o ya estaba encolado."""
+        """`True` si se encolo; `False` si no puede comprar, no habia nada que contar o ya
+        estaba encolado."""
+        if not await self._can_buy(professional):
+            return False
         user = await self.users.get(professional.user_id)
         if user is None:
             return False
@@ -203,6 +210,14 @@ class SendDailyDigest:
                 business_key=digest_business_key(professional.id, day),
                 message=message,
             )
+
+    async def _can_buy(self, professional: Professional) -> bool:
+        # Se comprueba al llegar a cada uno, no al empezar: quien se queda sin saldo
+        # mientras se recorre la lista ya no recibe la invitacion a comprar.
+        if not professional.is_approved:
+            return False
+        account = await self.accounts.get(professional.id)
+        return account is not None and account.has_spendable_balance
 
     def _compose(
         self,

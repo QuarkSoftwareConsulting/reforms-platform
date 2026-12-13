@@ -395,6 +395,7 @@ class World:
         )
         self.send_digest = SendDailyDigest(
             professionals=self.professionals,
+            accounts=self.accounts,
             users=self.users,
             leads=self.leads,
             categories=self.categories,

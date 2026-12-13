@@ -10,7 +10,7 @@ from httpx import AsyncClient
 from app.config import Settings
 from app.domain.models import Category
 from app.infrastructure.api.dependencies import create_unsubscribe_tokens
-from tests.api.test_lead_lifecycle import create_profile, publish_lead
+from tests.api.test_lead_lifecycle import activate_subscription, create_profile, publish_lead
 from tests.fakes import FakeClock, FakeEmailSender
 
 pytestmark = pytest.mark.integration
@@ -147,7 +147,11 @@ class TestCronEndpoint:
         fake_email_sender: FakeEmailSender,
         fake_clock: FakeClock,
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
+        profile = await create_profile(
+            api, carpentry_category, pro_auth, subscribed=False, daily_digest_enabled=True
+        )
+        # Solo lo recibe quien puede comprar: alta aprobada y saldo disponible (D2).
+        await activate_subscription(api, pro_auth, topup_cents=5000)
         await publish_lead(api, carpentry_category)
         headers = {"X-Cron-Token": CRON_TOKEN}
 

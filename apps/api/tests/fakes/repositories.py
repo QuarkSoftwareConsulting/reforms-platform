@@ -663,9 +663,7 @@ class InMemoryProfessionalRepository(ProfessionalRepositoryPort):
             (
                 p
                 for p in self.items.values()
-                if p.daily_digest_enabled
-                and p.is_ready_to_browse
-                and p.verification_status is not VerificationStatus.REJECTED
+                if p.daily_digest_enabled and p.is_ready_to_browse and p.is_approved
             ),
             key=lambda p: (p.created_at, str(p.id)),
         )
