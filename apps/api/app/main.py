@@ -85,19 +85,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ayuda="README, seccion 'Pagos en local' (stripe listen --print-secret)",
         )
     app.state.infrastructure = await asyncio.to_thread(build_infrastructure, settings)
-    mcp_sessions: StreamableHTTPSessionManager | None = app.state.mcp_sessions
+    mcp_sessions: StreamableHTTPSessionManager = app.state.mcp_sessions
     logger.info(
         "api_iniciada",
         environment=settings.environment,
         lead_cap=settings.lead_max_purchases,
         auth_emulator=settings.uses_auth_emulator,
-        mcp=mcp_sessions is not None,
     )
     try:
         async with AsyncExitStack() as stack:
             # Starlette no ejecuta el lifespan de una ruta: el gestor del MCP se arranca aqui.
-            if mcp_sessions is not None:
-                await stack.enter_async_context(mcp_sessions.run())
+            await stack.enter_async_context(mcp_sessions.run())
             yield
     finally:
         await app.state.infrastructure.engine.dispose()
@@ -133,9 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.api_prefix)
-    app.state.mcp_sessions = (
-        mount_mcp(app, token=settings.mcp_static_token) if settings.mcp_static_token else None
-    )
+    app.state.mcp_sessions = mount_mcp(app)
 
     @app.get("/health", response_model=HealthOut, tags=["ops"])
     async def health() -> HealthOut:

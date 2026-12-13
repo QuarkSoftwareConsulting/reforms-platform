@@ -3,6 +3,8 @@
 import type { VerificationStatus } from "@/helpers/professionalOptions";
 import { request } from "@/services/api";
 import type {
+  AccessToken,
+  AccessTokenList,
   AdminAccount,
   AdminCatalogCategory,
   AdminCatalogService,
@@ -13,6 +15,7 @@ import type {
   AdminPurchaseList,
   AdminUser,
   AdminUserList,
+  CreatedAccessToken,
   CreatedLead,
   Locale,
   MetricsTimeseries,
@@ -342,5 +345,28 @@ export const adminService = {
     return request<MetricsTimeseries>(`/admin/metrics/timeseries?${query({ from, to })}`, {
       locale,
     });
+  },
+
+  /** Tokens personales del admin que llama (solo los suyos), lo mas reciente primero. */
+  accessTokens(locale: Locale): Promise<AccessToken[]> {
+    return request<AccessTokenList>("/admin/access-tokens", { locale }).then((list) => list.items);
+  },
+
+  /** El secreto solo viene en esta respuesta: el API guarda su hash, no el valor. */
+  createAccessToken(
+    name: string,
+    expiresInDays: number,
+    locale: Locale,
+  ): Promise<CreatedAccessToken> {
+    return request<CreatedAccessToken>("/admin/access-tokens", {
+      method: "POST",
+      body: { name, expires_in_days: expiresInDays },
+      locale,
+    });
+  },
+
+  /** Idempotente: revocar uno ya revocado no falla. */
+  revokeAccessToken(tokenId: string, locale: Locale): Promise<void> {
+    return request<void>(`/admin/access-tokens/${tokenId}`, { method: "DELETE", locale });
   },
 };

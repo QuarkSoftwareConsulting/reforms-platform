@@ -15,6 +15,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.application.ports import (
+    AccessTokenRepositoryPort,
     AdminLeadFilters,
     AdminPurchaseFilters,
     AdminUserFilters,
@@ -52,6 +53,7 @@ from app.domain.models import (
     Invoice,
     Lead,
     LeadStatus,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -550,6 +552,10 @@ class InMemoryUserRepository(UserRepositoryPort):
                 profile is None or profile.verification_status is not filters.verification_status
             ):
                 return False
+            if filters.created_from is not None and user.created_at < filters.created_from:
+                return False
+            if filters.created_to is not None and user.created_at >= filters.created_to:
+                return False
             if query is None:
                 return True
             haystack = [user.email.value, user.display_name or ""]
@@ -1032,3 +1038,40 @@ class InMemoryRateLimiter(RateLimiterPort):
         count = self.hits.get((key, start), 0) + 1
         self.hits[(key, start)] = count
         return count <= limit
+
+
+class InMemoryAccessTokenRepository(AccessTokenRepositoryPort):
+    def __init__(self) -> None:
+        self.items: dict[UUID, PersonalAccessToken] = {}
+
+    async def add(self, token: PersonalAccessToken) -> PersonalAccessToken:
+        await _round_trip()
+        self.items[token.id] = copy.copy(token)
+        return token
+
+    async def update(self, token: PersonalAccessToken) -> PersonalAccessToken:
+        await _round_trip()
+        self.items[token.id] = copy.copy(token)
+        return token
+
+    async def get_by_hash(self, token_hash: str) -> PersonalAccessToken | None:
+        await _round_trip()
+        found = next((t for t in self.items.values() if t.token_hash == token_hash), None)
+        return copy.copy(found) if found is not None else None
+
+    async def get_for_user(self, token_id: UUID, user_id: UUID) -> PersonalAccessToken | None:
+        await _round_trip()
+        found = self.items.get(token_id)
+        return copy.copy(found) if found is not None and found.user_id == user_id else None
+
+    async def list_for_user(self, user_id: UUID) -> list[PersonalAccessToken]:
+        await _round_trip()
+        return sorted(
+            (copy.copy(t) for t in self.items.values() if t.user_id == user_id),
+            key=lambda t: t.created_at,
+            reverse=True,
+        )
+
+    async def count_active(self, user_id: UUID, *, now: datetime) -> int:
+        await _round_trip()
+        return sum(1 for t in self.items.values() if t.user_id == user_id and t.is_active(now))

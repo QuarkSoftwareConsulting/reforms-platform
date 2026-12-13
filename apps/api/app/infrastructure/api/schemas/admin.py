@@ -13,8 +13,12 @@ from uuid import UUID
 from pydantic import Field, field_validator
 
 from app.domain.models import (
+    DEFAULT_ACCESS_TOKEN_DAYS,
+    MAX_ACCESS_TOKEN_DAYS,
+    MAX_ACCESS_TOKEN_NAME,
     MAX_SALE_PRICE_CENTS,
     MAX_SERVICES_PER_LEAD,
+    MIN_ACCESS_TOKEN_DAYS,
     ProjectSchedule,
     PropertyType,
     UserRole,
@@ -368,3 +372,29 @@ __all__ = [
     "SetUserRoleIn",
     "UserRoleEventOut",
 ]
+
+
+class AccessTokenOut(ApiModel):
+    id: UUID
+    name: str
+    prefix: str = Field(description="Inicio del secreto, para reconocerlo")
+    created_at: datetime
+    expires_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class AccessTokenListOut(ApiModel):
+    items: list[AccessTokenOut]
+
+
+class CreateAccessTokenIn(ApiModel):
+    name: str = Field(min_length=1, max_length=MAX_ACCESS_TOKEN_NAME)
+    expires_in_days: int = Field(
+        default=DEFAULT_ACCESS_TOKEN_DAYS, ge=MIN_ACCESS_TOKEN_DAYS, le=MAX_ACCESS_TOKEN_DAYS
+    )
+
+
+class CreatedAccessTokenOut(ApiModel):
+    token: AccessTokenOut
+    secret: str = Field(description="Solo aparece en esta respuesta: no se puede recuperar")

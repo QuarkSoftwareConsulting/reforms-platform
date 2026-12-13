@@ -1,7 +1,7 @@
-"""`POST /mcp` en la app real: token estatico, ruta y gestor de sesiones.
+"""`POST /mcp`: la puerta del token de acceso, la ruta y el gestor de sesiones.
 
-No toca la BD: las herramientas se prueban con fakes en `test_mcp_server.py`; aqui
-solo importa que la puerta este cerrada sin token y abierta con el bueno.
+No toca la BD: el token se resuelve con un autenticador falso. El camino real (token
+emitido por el panel, contra Postgres) esta en `tests/api/test_access_tokens_api.py`.
 """
 
 from __future__ import annotations
@@ -13,18 +13,31 @@ from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app.config import Settings
-from app.main import create_app
+from app.domain.models import User, UserRole
+from app.infrastructure.mcp import mount_mcp
+from tests.factories import make_user
 
-TOKEN = "t" * 40
+TOKEN = "rh_pat_" + "t" * 43
 # Con puerto: la proteccion contra DNS rebinding del SDK solo admite `localhost:*`.
 BASE_URL = "http://localhost:8010"
 
 
-def mcp_app() -> FastAPI:
+async def fake_authenticate(secret: str) -> User | None:
+    return make_user(role=UserRole.ADMIN) if secret == TOKEN else None
+
+
+async def flag(value: bool) -> bool:
+    return value
+
+
+def mcp_app(*, enabled: bool = True) -> FastAPI:
     # Sin el lifespan completo (crearia el engine y Firebase): cada test arranca solo el
     # gestor del MCP, dentro de su propia tarea (anyio no deja cerrarlo desde otra).
-    return create_app(Settings(environment="test", mcp_static_token=TOKEN))
+    app = FastAPI()
+    app.state.mcp_sessions = mount_mcp(
+        app, authenticate=fake_authenticate, is_enabled=lambda: flag(enabled)
+    )
+    return app
 
 
 async def post_initialize(app: FastAPI, headers: dict[str, str | bytes]) -> httpx.Response:
@@ -51,8 +64,8 @@ async def post_initialize(app: FastAPI, headers: dict[str, str | bytes]) -> http
         pytest.param({}, id="sin-cabecera"),
         pytest.param({"Authorization": f"Bearer {TOKEN[:-1]}x"}, id="token-incorrecto"),
         pytest.param({"Authorization": f"Basic {TOKEN}"}, id="otro-esquema"),
-        # compare_digest con str no ASCII lanzaria TypeError: seria un 500, no un 401.
         pytest.param({"Authorization": "Bearer ñandú".encode()}, id="no-ascii"),
+        pytest.param({"Authorization": "Bearer "}, id="vacio"),
     ],
 )
 async def test_rejects_requests_without_the_token(headers: dict[str, str | bytes]) -> None:
@@ -80,10 +93,9 @@ async def test_a_real_mcp_client_lists_the_tools_with_the_token() -> None:
     assert "count_pending_professionals" in {tool.name for tool in tools}
 
 
-async def test_without_a_token_configured_the_route_does_not_exist() -> None:
-    app = create_app(Settings(environment="test"))
+async def test_with_the_flag_off_the_route_does_not_exist_even_with_a_token() -> None:
+    app = mcp_app(enabled=False)
+    async with app.state.mcp_sessions.run():
+        response = await post_initialize(app, {"Authorization": f"Bearer {TOKEN}"})
 
-    assert app.state.mcp_sessions is None
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE_URL) as c:
-        response = await c.post("/mcp", json={})
     assert response.status_code == 404

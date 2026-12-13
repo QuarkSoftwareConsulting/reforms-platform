@@ -1,40 +1,59 @@
-"""Token estatico para el prototipo del servidor MCP.
+"""Autenticacion del servidor MCP con tokens personales de acceso.
 
-Un secreto compartido no identifica a ninguna persona: quien lo tenga ve los datos de
-administracion. Por eso `Settings` solo lo admite en development y test. Para staging o
-produccion hace falta OAuth con el usuario real (y su rol en la BD), no este token.
+Cada peticion trae `Authorization: Bearer rh_pat_...`, un token que un admin emitio
+desde el panel. Se resuelve a su usuario (rol comprobado en la BD en cada peticion) y
+ese usuario queda disponible para las herramientas mediante `current_admin()`: lo que
+haga el chat queda a su nombre.
 """
 
 from __future__ import annotations
 
-import hmac
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 
 import structlog
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.domain.models import User
+
 logger = structlog.get_logger(__name__)
 
+Authenticate = Callable[[str], Awaitable[User | None]]
+IsEnabled = Callable[[], Awaitable[bool]]
 
-class StaticBearerToken:
-    """Envoltorio ASGI que exige `Authorization: Bearer <token>`."""
+# Las herramientas corren en tareas creadas dentro de esta peticion: heredan el contexto.
+_current_admin: ContextVar[User | None] = ContextVar("mcp_current_admin", default=None)
 
-    def __init__(self, app: ASGIApp, token: str) -> None:
+
+def current_admin() -> User | None:
+    return _current_admin.get()
+
+
+class AccessTokenAuth:
+    """Envoltorio ASGI: la flag encendida y un token personal de acceso valido."""
+
+    def __init__(self, app: ASGIApp, authenticate: Authenticate, is_enabled: IsEnabled) -> None:
         self._app = app
-        self._token = token.encode("utf-8")
+        self._authenticate = authenticate
+        self._is_enabled = is_enabled
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
+        if not await self._is_enabled():
+            # Con la flag apagada la ruta no existe, ni siquiera para quien tiene token.
+            await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, send)
+            return
         scheme, _, credentials = Headers(scope=scope).get("authorization", "").partition(" ")
-        # Comparacion en tiempo constante y sobre bytes, como el X-Cron-Token.
-        if scheme.lower() != "bearer" or not hmac.compare_digest(
-            credentials.strip().encode("utf-8"), self._token
-        ):
+        user = None
+        if scheme.lower() == "bearer" and credentials.strip():
+            user = await self._authenticate(credentials.strip())
+        if user is None:
             # Sin el valor recibido: un token mal pegado es casi el real.
-            logger.warning("mcp_token_rechazado", reason="missing" if not scheme else "mismatch")
+            logger.warning("mcp_token_rechazado", reason="missing" if not scheme else "invalid")
             response = JSONResponse(
                 {"error": "invalid_token", "error_description": "Authentication required"},
                 status_code=401,
@@ -42,4 +61,8 @@ class StaticBearerToken:
             )
             await response(scope, receive, send)
             return
-        await self._app(scope, receive, send)
+        reset = _current_admin.set(user)
+        try:
+            await self._app(scope, receive, send)
+        finally:
+            _current_admin.reset(reset)
