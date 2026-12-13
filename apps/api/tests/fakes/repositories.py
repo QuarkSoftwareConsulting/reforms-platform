@@ -29,6 +29,7 @@ from app.application.ports import (
     LeadSearchFilters,
     LeadSearchRow,
     OpenLeadPrice,
+    OutboundEmailRepositoryPort,
     PaidPurchaseMetrics,
     PostalCodeInfo,
     PostalCodeRepositoryPort,
@@ -53,6 +54,8 @@ from app.domain.models import (
     Invoice,
     Lead,
     LeadStatus,
+    OutboundEmail,
+    OutboundEmailStatus,
     PersonalAccessToken,
     Professional,
     ProfessionalAccount,
@@ -1038,6 +1041,72 @@ class InMemoryRateLimiter(RateLimiterPort):
         count = self.hits.get((key, start), 0) + 1
         self.hits[(key, start)] = count
         return count <= limit
+
+
+class InMemoryOutboundEmailRepository(OutboundEmailRepositoryPort):
+    """Cola de correos. `claim_next_due` imita `FOR UPDATE SKIP LOCKED`.
+
+    Cada ejecucion del job es una sesion distinta de Postgres con su transaccion:
+    `bound_to(uow)` da otra vista de la misma cola ligada a otra unidad de trabajo, y
+    los bloqueos de una se sueltan al cerrar la suya, no la de la otra. Las lecturas
+    devuelven copias y solo `update` escribe, como dos sesiones reales.
+    """
+
+    def __init__(
+        self,
+        *,
+        uow: InMemoryUnitOfWork | None = None,
+        _items: dict[UUID, OutboundEmail] | None = None,
+        _locks: dict[UUID, asyncio.Lock] | None = None,
+    ) -> None:
+        self.items: dict[UUID, OutboundEmail] = {} if _items is None else _items
+        self._locks: dict[UUID, asyncio.Lock] = {} if _locks is None else _locks
+        self.uow = uow
+        self.locking_enabled = True
+        """Solo para comprobar que el test de carrera falla sin el bloqueo."""
+
+    def bound_to(self, uow: InMemoryUnitOfWork) -> InMemoryOutboundEmailRepository:
+        view = InMemoryOutboundEmailRepository(uow=uow, _items=self.items, _locks=self._locks)
+        view.locking_enabled = self.locking_enabled
+        return view
+
+    async def enqueue(self, email: OutboundEmail) -> bool:
+        await _round_trip()
+        if any(
+            (e.kind, e.business_key) == (email.kind, email.business_key)
+            for e in self.items.values()
+        ):
+            return False
+        self.items[email.id] = copy.deepcopy(email)
+        return True
+
+    async def claim_next_due(self, *, now: datetime) -> OutboundEmail | None:
+        await _round_trip()
+        due = sorted(
+            (e for e in self.items.values() if e.is_due(now)),
+            key=lambda e: (e.next_attempt_at or now, e.created_at),
+        )
+        for email in due:
+            if not self.locking_enabled:
+                return copy.deepcopy(email)
+            lock = self._locks.setdefault(email.id, asyncio.Lock())
+            if lock.locked():
+                continue  # SKIP LOCKED: otra ejecucion lo esta enviando
+            await lock.acquire()
+            if self.uow is not None:
+                self.uow.register_release(lock.release)
+            else:
+                lock.release()
+            return copy.deepcopy(email)
+        return None
+
+    async def update(self, email: OutboundEmail) -> OutboundEmail:
+        await _round_trip()
+        self.items[email.id] = copy.deepcopy(email)
+        return email
+
+    def by_status(self, status: OutboundEmailStatus) -> list[OutboundEmail]:
+        return [e for e in self.items.values() if e.status is status]
 
 
 class InMemoryAccessTokenRepository(AccessTokenRepositoryPort):

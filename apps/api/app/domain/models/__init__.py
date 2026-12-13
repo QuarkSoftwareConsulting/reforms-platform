@@ -46,6 +46,12 @@ from app.domain.models.lead import (
     LeadPublicView,
     policy_covers_public_preview,
 )
+from app.domain.models.outbound_email import (
+    MAX_DELIVERY_ATTEMPTS,
+    RETRY_BASE_DELAY,
+    OutboundEmail,
+    OutboundEmailStatus,
+)
 from app.domain.models.pricing import (
     MAX_SALE_PRICE_CENTS,
     VAT_RATE_PERCENT,
@@ -76,6 +82,7 @@ __all__ = [
     "MAX_ACCESS_TOKEN_DAYS",
     "MAX_ACCESS_TOKEN_NAME",
     "MAX_ACTIVE_ACCESS_TOKENS",
+    "MAX_DELIVERY_ATTEMPTS",
     "MAX_DOCUMENTS",
     "MAX_SALE_PRICE_CENTS",
     "MAX_SERVICES_PER_LEAD",
@@ -86,6 +93,7 @@ __all__ = [
     "PUBLIC_PREVIEW_POLICY_VERSIONS",
     "RENEWAL_GRACE",
     "REQUIRED_DOCUMENT",
+    "RETRY_BASE_DELAY",
     "VAT_RATE_PERCENT",
     "Category",
     "ClientContact",
@@ -102,6 +110,8 @@ __all__ = [
     "LeadPublicView",
     "LeadSource",
     "LeadStatus",
+    "OutboundEmail",
+    "OutboundEmailStatus",
     "PersonalAccessToken",
     "Professional",
     "ProfessionalAccount",

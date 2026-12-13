@@ -42,6 +42,14 @@ class ReleasedReservationsOut(ApiModel):
     released: int
 
 
+class DeliveredEmailsOut(ApiModel):
+    """Solo contadores: ni ids ni destinatarios salen por el endpoint interno."""
+
+    sent: int
+    retrying: int
+    failed: int
+
+
 class WebhookAckOut(ApiModel):
     received: bool
     handled: bool
