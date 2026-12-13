@@ -85,3 +85,14 @@ def test_closed_email_cannot_change_again() -> None:
         email.record_failure(NOW, reason="X")
     with pytest.raises(ValueError):
         email.mark_sent(NOW)
+
+
+def test_rejected_email_fails_at_once_without_retry() -> None:
+    email = make()
+    email.mark_rejected(NOW, reason="EMAIL_REJECTED")
+    assert email.status is OutboundEmailStatus.FAILED
+    assert email.attempts == 1
+    assert email.next_attempt_at is None
+    assert email.last_error == "EMAIL_REJECTED"
+    with pytest.raises(ValueError):
+        email.mark_rejected(NOW, reason="EMAIL_REJECTED")

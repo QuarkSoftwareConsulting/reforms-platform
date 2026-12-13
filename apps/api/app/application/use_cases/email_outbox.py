@@ -19,7 +19,7 @@ from app.application.ports import (
     OutboundEmailRepositoryPort,
     UnitOfWork,
 )
-from app.domain.exceptions import EmailDeliveryUnavailableError
+from app.domain.exceptions import EmailDeliveryUnavailableError, EmailRejectedError
 from app.domain.models import OutboundEmail, OutboundEmailStatus
 
 logger = logging.getLogger(__name__)
@@ -108,6 +108,9 @@ class DeliverPendingEmails:
         )
         try:
             await sender.send(message)
+        except EmailRejectedError:
+            # Reintentar un mensaje que el proveedor rechaza por sus datos no lo arregla.
+            email.mark_rejected(self.clock.now(), reason="EMAIL_REJECTED")
         except EmailDeliveryUnavailableError:
             email.record_failure(self.clock.now(), reason="EMAIL_DELIVERY_UNAVAILABLE")
         except Exception as exc:

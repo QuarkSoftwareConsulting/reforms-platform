@@ -27,7 +27,8 @@ class EmailPort(ABC):
     async def send(self, message: EmailMessage) -> None:
         """Entrega el mensaje al proveedor (no garantiza que llegue a la bandeja).
 
-        Lanza `EmailDeliveryUnavailableError` si el proveedor rechaza o no responde.
+        Lanza `EmailRejectedError` si el proveedor rechaza el mensaje por sus datos
+        (reintentar no sirve) y `EmailDeliveryUnavailableError` si falla o no responde.
         Quien llama decide si reintentar: un fallo de correo nunca debe deshacer una
         compra ni una publicacion ya confirmadas.
         """

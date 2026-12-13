@@ -111,6 +111,14 @@ class OutboundEmail:
             return
         self.next_attempt_at = now + RETRY_BASE_DELAY * 2 ** (self.attempts - 1)
 
+    def mark_rejected(self, now: datetime, *, reason: str) -> None:
+        """Rechazo definitivo del proveedor (direccion invalida...): fallido sin reintento."""
+        self._assert_pending()
+        self.attempts += 1
+        self.last_error = reason[:MAX_ERROR_LENGTH]
+        self.status = OutboundEmailStatus.FAILED
+        self.next_attempt_at = None
+
     def _assert_pending(self) -> None:
         # Solo un bug llega aqui: el job reclama unicamente correos pendientes.
         if self.status is not OutboundEmailStatus.PENDING:

@@ -332,8 +332,10 @@ Pendiente:
   `EmailOutbox.enqueue(kind, business_key, message)` dentro de su transacción; la clave
   única `(kind, business_key)` evita duplicados. Reintentos a 5/10/20/40 min y `failed` al
   quinto intento; `FOR UPDATE SKIP LOCKED` para ejecuciones simultáneas. Es la base de
-  #79, #81, #82 y #83, que aún no la usan. Falta distinguir en el adaptador de SendGrid un
-  rechazo definitivo (4xx) de uno temporal (#79).
+  #81, #82 y #83, que aún no la usan.
+- Hecho (2026-12-13, #79): el adaptador de SendGrid distingue el rechazo definitivo
+  (`400`/`413` → `EmailRejectedError`, `failed` al primer intento) del temporal (`429`,
+  `5xx`, red). `401`/`403` se reintentan: es la API key, no el mensaje.
 - Hecho por adelantado (2026-10-18), por si las facturas se quedan en Stripe: las de la
   mensualidad llevan razón social, NIF y domicilio del profesional (se sincronizan con el
   perfil), desglosan el IVA (21 % incluido; la app crea el tipo en Stripe) y se guardan en

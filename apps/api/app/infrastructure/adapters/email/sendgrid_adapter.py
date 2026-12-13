@@ -6,6 +6,15 @@ simulado (AGENTS.md 7.3).
 
 La API key debe tener permiso solo de *Mail Send*. SendGrid responde 202 al aceptar el
 mensaje: eso es "aceptado para entrega", no "entregado".
+
+Que hacer con cada respuesta lo decide la cola de envios a partir del error:
+- 2xx: enviado.
+- 400 y 413: el mensaje esta mal (direccion invalida, demasiado grande). Reintentarlo
+  daria lo mismo: `EmailRejectedError`, la cola lo marca fallido al primer intento.
+- Todo lo demas (429, 5xx, red) es temporal: `EmailDeliveryUnavailableError`.
+- 401 y 403 tambien se tratan como temporales: dicen que la API key no vale, no el
+  mensaje. Marcarlos como definitivos tiraria toda la cola mientras alguien arregla la
+  clave; se reintentan y dejan un error propio en el log para que se vea.
 """
 
 from __future__ import annotations
@@ -16,12 +25,14 @@ from dataclasses import dataclass
 import httpx
 
 from app.application.ports import EmailMessage, EmailPort
-from app.domain.exceptions import EmailDeliveryUnavailableError
+from app.domain.exceptions import EmailDeliveryUnavailableError, EmailRejectedError
 
 logger = logging.getLogger(__name__)
 
 SEND_URL = "https://api.sendgrid.com/v3/mail/send"
 TIMEOUT_SECONDS = 10.0
+REJECTED_STATUSES = frozenset({400, 413})
+CREDENTIAL_STATUSES = frozenset({401, 403})
 
 
 def _first_error(response: httpx.Response) -> str | None:
@@ -78,11 +89,15 @@ class SendGridEmailSender(EmailPort):
             raise EmailDeliveryUnavailableError() from exc
         if response.is_success:
             return
-        # Nunca el destinatario en el log (AGENTS.md 4.4).
-        logger.error(
-            "sendgrid_envio_fallido: para=%s status=%s detalle=%s",
-            message.to.masked,
-            response.status_code,
-            _first_error(response),
-        )
+        status = response.status_code
+        # Nunca el destinatario en el log (AGENTS.md 4.4), ni siquiera enmascarado: el
+        # job de la cola ya registra el id del correo, que basta para encontrarlo.
+        if status in CREDENTIAL_STATUSES:
+            logger.error(
+                "sendgrid_credenciales_rechazadas: status=%s revisa SENDGRID_API_KEY", status
+            )
+            raise EmailDeliveryUnavailableError()
+        logger.error("sendgrid_envio_fallido: status=%s detalle=%s", status, _first_error(response))
+        if status in REJECTED_STATUSES:
+            raise EmailRejectedError()
         raise EmailDeliveryUnavailableError()

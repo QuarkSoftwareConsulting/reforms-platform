@@ -10,6 +10,7 @@ import pytest
 
 from app.application.ports import EmailMessage, EmailPort
 from app.application.use_cases import DeliverPendingEmails
+from app.domain.exceptions import EmailRejectedError
 from app.domain.models import MAX_DELIVERY_ATTEMPTS, OutboundEmailStatus
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.email import ConsoleEmailSender
@@ -40,6 +41,17 @@ async def enqueue(world: World, key: str = "lead-1", to: str = RECIPIENT) -> boo
 class AlwaysDown(EmailPort):
     async def send(self, message: EmailMessage) -> None:
         raise RuntimeError(f"no pude enviar a {message.to.value}")
+
+
+class Rejects(EmailPort):
+    """Como SendGrid ante un 400: el mensaje esta mal y reintentarlo no sirve."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def send(self, message: EmailMessage) -> None:
+        self.calls += 1
+        raise EmailRejectedError()
 
 
 # ------------------------------------------------------------------ encolar
@@ -121,6 +133,26 @@ async def test_gives_up_after_five_attempts(world: World) -> None:
     # Fallido es definitivo: ninguna pasada posterior lo vuelve a intentar.
     world.clock.advance(days=1)
     assert (await job.execute()).processed == 0
+
+
+async def test_rejected_email_fails_at_once_without_retry(world: World) -> None:
+    """Issue #79: un 4xx de datos se marca fallido al primer intento."""
+    await enqueue(world)
+    sender = Rejects()
+    job = DeliverPendingEmails(
+        emails=world.outbound_emails, sender=sender, clock=world.clock, uow=world.uow
+    )
+
+    report = await job.execute()
+
+    assert report.failed == 1
+    (email,) = world.outbound_emails.items.values()
+    assert email.status is OutboundEmailStatus.FAILED
+    assert email.attempts == 1
+    assert email.last_error == "EMAIL_REJECTED"
+    world.clock.advance(days=1)
+    assert (await job.execute()).processed == 0
+    assert sender.calls == 1
 
 
 async def test_without_email_backend_the_queue_waits(world: World) -> None:

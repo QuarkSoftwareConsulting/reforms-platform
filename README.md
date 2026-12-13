@@ -321,6 +321,10 @@ minutos**:
 - `200 {"sent": N, "retrying": N, "failed": N}`: solo contadores, ni ids ni direcciones.
 - Cada llamada procesa hasta 50 correos. Un fallo se reintenta a los 5, 10, 20 y 40 min;
   al quinto intento fallido el correo queda como `failed` y no se vuelve a intentar.
+- Si SendGrid rechaza el mensaje por sus datos (`400`, `413`: dirección inválida, mensaje
+  demasiado grande) queda `failed` al primer intento. `429` y `5xx` se reintentan. `401` y
+  `403` también se reintentan, porque fallan por la API key y no por el mensaje: dejan
+  `sendgrid_credenciales_rechazadas` en el log para que alguien revise `SENDGRID_API_KEY`.
 - Cada correo se bloquea con `FOR UPDATE SKIP LOCKED` mientras se envía: dos ejecuciones
   a la vez no mandan el mismo. Con `EMAIL_BACKEND=disabled` la cola espera sin enviar.
 

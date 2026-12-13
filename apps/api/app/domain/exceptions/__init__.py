@@ -366,6 +366,14 @@ class EmailDeliveryUnavailableError(DomainError):
     status = 503
 
 
+class EmailRejectedError(EmailDeliveryUnavailableError):
+    """El proveedor rechaza el mensaje por sus datos: reintentarlo no lo arregla.
+
+    Subclase y mismo `code`: para quien pide un correo de cuenta es el mismo "no se
+    pudo enviar". Solo la cola de envios lo distingue, para no reintentarlo.
+    """
+
+
 class TooManyAuthEmailsError(DomainError):
     """Demasiados correos de cuenta pedidos. Prueba de nuevo mas tarde."""
 
@@ -451,6 +459,7 @@ __all__ = [
     "DescriptionLengthError",
     "DomainError",
     "EmailDeliveryUnavailableError",
+    "EmailRejectedError",
     "FeatureDisabledError",
     "FeaturedServiceNeedsImageError",
     "InsufficientCreditError",

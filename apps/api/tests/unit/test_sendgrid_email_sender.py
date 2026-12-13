@@ -9,7 +9,7 @@ import pytest
 
 from app.application.ports import EmailMessage
 from app.config import Settings
-from app.domain.exceptions import EmailDeliveryUnavailableError
+from app.domain.exceptions import EmailDeliveryUnavailableError, EmailRejectedError
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.email import ConsoleEmailSender, SendGridEmailSender
 from app.infrastructure.api.dependencies import create_email_sender
@@ -65,19 +65,57 @@ async def test_text_only_message_has_no_html_part() -> None:
     assert [p["type"] for p in json.loads(requests[0].content)["content"]] == ["text/plain"]
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 429, 500, 503])
-async def test_provider_errors_become_a_domain_error(
-    status: int, caplog: pytest.LogCaptureFixture
-) -> None:
+def failing(status: int) -> Handler:
     def fail(_: httpx.Request) -> httpx.Response:
         return httpx.Response(status, json={"errors": [{"message": "boom"}]})
 
+    return fail
+
+
+@pytest.mark.parametrize("status", [400, 413])
+async def test_bad_message_is_rejected_for_good(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Direccion invalida o mensaje enorme: la cola no debe reintentarlo (issue #79)."""
+    with caplog.at_level(logging.ERROR), pytest.raises(EmailRejectedError):
+        await sender(failing(status)).send(MESSAGE)
+    assert "sendgrid_envio_fallido" in caplog.text
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 500, 502, 503])
+async def test_temporary_or_credential_errors_are_retryable(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    with (
+        caplog.at_level(logging.ERROR),
+        pytest.raises(EmailDeliveryUnavailableError) as raised,
+    ):
+        await sender(failing(status)).send(MESSAGE)
+    # Temporal: la cola lo reintentara. Un 401/403 es la clave, no el mensaje.
+    assert not isinstance(raised.value, EmailRejectedError)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_credential_errors_point_to_the_api_key(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
     with caplog.at_level(logging.ERROR), pytest.raises(EmailDeliveryUnavailableError):
-        await sender(fail).send(MESSAGE)
-    # Ni el destinatario completo ni la clave en el log (AGENTS.md 4.4).
+        await sender(failing(status)).send(MESSAGE)
+    assert "sendgrid_credenciales_rechazadas" in caplog.text
+    assert "SENDGRID_API_KEY" in caplog.text
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 413, 429, 500, 503])
+async def test_provider_errors_never_log_recipient_or_key(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG), pytest.raises(EmailDeliveryUnavailableError):
+        await sender(failing(status)).send(MESSAGE)
+    # Ni el destinatario (tampoco enmascarado) ni la clave en el log (AGENTS.md 4.4).
+    assert caplog.records
     assert MESSAGE.to.value not in caplog.text
+    assert MESSAGE.to.masked not in caplog.text
     assert API_KEY not in caplog.text
-    assert MESSAGE.to.masked in caplog.text
 
 
 async def test_network_failure_becomes_a_domain_error() -> None:
