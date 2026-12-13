@@ -289,6 +289,14 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           onChange={(event) => form.setField("dailyDigestEnabled", event.target.checked)}
         />
         <p className="text-help text-muted">{t("dailyDigestHint")}</p>
+        <div className="text-help text-muted">
+          <p>{t("dailyDigestConditionsTitle")}</p>
+          <ul className="list-disc pl-5">
+            <li>{t("dailyDigestConditionApproved")}</li>
+            <li>{t("dailyDigestConditionBalance")}</li>
+            <li>{t("dailyDigestConditionNoDebt")}</li>
+          </ul>
+        </div>
       </Card>
 
       {professional ? (

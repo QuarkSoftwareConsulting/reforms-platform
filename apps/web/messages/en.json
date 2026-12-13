@@ -510,7 +510,11 @@
       "bannerCta": "Complete registration"
     },
     "dailyDigestLabel": "Receive the daily summary of new requests",
-    "dailyDigestHint": "One email a day with the new requests for your trades and area. You can turn it off here or with the unsubscribe link in every email."
+    "dailyDigestHint": "One email a day, at 12:00, with the new requests for your trades and area. You can turn it off here or with the unsubscribe link in every email.",
+    "dailyDigestConditionsTitle": "You only get it if you can buy:",
+    "dailyDigestConditionApproved": "Your registration is approved.",
+    "dailyDigestConditionBalance": "You have available balance.",
+    "dailyDigestConditionNoDebt": "You have no outstanding debt."
   },
   "auth": {
     "loginTitle": "Log in",

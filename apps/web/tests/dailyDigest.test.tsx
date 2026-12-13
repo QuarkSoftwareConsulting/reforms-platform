@@ -1,7 +1,8 @@
 /**
  * Resumen diario: la casilla de "Mi perfil" y la pagina de baja del enlace del correo.
  *
- * Lo que importa: la casilla nace activada (decision D5) y lo que se elige viaja al API;
+ * Lo que importa: la casilla nace desactivada (decision D5), muestra las condiciones para
+ * recibir el resumen y lo que se elige viaja al API;
  * la baja NO ocurre al abrir la pagina (un escaner de enlaces la abriria), sino al
  * confirmar; y un enlace sin token o manipulado muestra el error sin dar de baja a nadie.
  */
@@ -74,11 +75,20 @@ beforeEach(() => {
 });
 
 describe("Mi perfil: casilla del resumen diario", () => {
-  it("is labelled as agreed and starts checked for a new profile", () => {
+  it("is labelled as agreed and starts unchecked for a new profile", () => {
     renderWithIntl(<ProfileForm categories={CATEGORIES} />);
 
     expect(t.dailyDigestLabel).toBe("Recibir el resumen diario de solicitudes nuevas");
-    expect(checkbox().checked).toBe(true);
+    expect(checkbox().checked).toBe(false);
+  });
+
+  it("shows the conditions to receive it next to the checkbox", () => {
+    renderWithIntl(<ProfileForm categories={CATEGORIES} />);
+
+    expect(screen.getByText(t.dailyDigestConditionsTitle)).toBeTruthy();
+    expect(screen.getByText("Tu alta está aprobada.")).toBeTruthy();
+    expect(screen.getByText("Tienes saldo disponible.")).toBeTruthy();
+    expect(screen.getByText("No tienes deuda pendiente.")).toBeTruthy();
   });
 
   it("shows the saved choice after a reload", () => {
@@ -106,7 +116,7 @@ describe("Mi perfil: casilla del resumen diario", () => {
     expect(checkbox().checked).toBe(false);
   });
 
-  it("sends the unchecked choice to the API when saving", async () => {
+  it("sends the checked choice to the API when saving", async () => {
     upsertProfile.mockResolvedValue({
       verification: { status: "incomplete", missing: ["documents"] },
     });
@@ -121,7 +131,7 @@ describe("Mi perfil: casilla del resumen diario", () => {
     await user.click(screen.getByRole("button", { name: t.create }));
 
     await waitFor(() => expect(upsertProfile).toHaveBeenCalledTimes(1));
-    expect(upsertProfile.mock.calls[0]?.[0]).toMatchObject({ daily_digest_enabled: false });
+    expect(upsertProfile.mock.calls[0]?.[0]).toMatchObject({ daily_digest_enabled: true });
   });
 });
 

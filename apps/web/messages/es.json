@@ -510,7 +510,11 @@
       "bannerCta": "Completar alta"
     },
     "dailyDigestLabel": "Recibir el resumen diario de solicitudes nuevas",
-    "dailyDigestHint": "Un correo al día con las solicitudes nuevas de tus oficios y tu zona. Puedes desactivarlo aquí o desde el enlace de baja de cada correo."
+    "dailyDigestHint": "Un correo al día, a las 12:00, con las solicitudes nuevas de tus oficios y tu zona. Puedes desactivarlo aquí o desde el enlace de baja de cada correo.",
+    "dailyDigestConditionsTitle": "Te llega solo si puedes comprar:",
+    "dailyDigestConditionApproved": "Tu alta está aprobada.",
+    "dailyDigestConditionBalance": "Tienes saldo disponible.",
+    "dailyDigestConditionNoDebt": "No tienes deuda pendiente."
   },
   "auth": {
     "loginTitle": "Inicia sesión",
