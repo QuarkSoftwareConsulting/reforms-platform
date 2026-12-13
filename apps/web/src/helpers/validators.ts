@@ -70,6 +70,14 @@ export const optionalEmail = z
   .union([z.literal(""), z.string().trim().email("emailFormat")])
   .transform((value) => (value === "" ? null : value.toLowerCase()));
 
+/** Email obligatorio: el formulario publico lo necesita para avisar al cliente. */
+export const requiredEmail = z
+  .string()
+  .trim()
+  .min(1, "emailRequired")
+  .email("emailFormat")
+  .transform((value) => value.toLowerCase());
+
 export const leadStepCategorySchema = z.object({
   categoryId: z.string().uuid("categoryRequired"),
   // Opcionales: el cliente puede no encontrar su servicio exacto en el catalogo.
@@ -91,7 +99,7 @@ export const leadStepDetailsSchema = z.object({
 export const leadStepContactSchema = z.object({
   clientName: z.string().trim().min(2, "nameTooShort").max(200, "nameTooLong"),
   clientPhone: phoneNumber,
-  clientEmail: optionalEmail,
+  clientEmail: requiredEmail,
   // El consentimiento no es un campo mas: sin el no hay base legal para publicar.
   consentAccepted: z.literal(true, {
     errorMap: () => ({ message: "consentRequired" }),

@@ -334,6 +334,9 @@ Pendiente:
   quinto intento; `FOR UPDATE SKIP LOCKED` para ejecuciones simultáneas. Es la base de
   #79, #81, #82 y #83, que aún no la usan. Falta distinguir en el adaptador de SendGrid un
   rechazo definitivo (4xx) de uno temporal (#79).
+- Hecho (2026-12-13, #77): el email del cliente es obligatorio al publicar (D6, 05-12).
+  `CreateLead` lanza `CLIENT_EMAIL_REQUIRED` en los leads orgánicos antes de confirmar el
+  SMS; los del admin y los anteriores siguen pudiendo no tenerlo (la columna admite `NULL`).
 - Hecho por adelantado (2026-10-18), por si las facturas se quedan en Stripe: las de la
   mensualidad llevan razón social, NIF y domicilio del profesional (se sincronizan con el
   perfil), desglosan el IVA (21 % incluido; la app crea el tipo en Stripe) y se guardan en

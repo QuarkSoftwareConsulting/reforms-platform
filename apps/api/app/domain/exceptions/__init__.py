@@ -255,6 +255,12 @@ class InvalidEmailError(ValidationError):
     code = "INVALID_EMAIL"
 
 
+class ClientEmailRequiredError(ValidationError):
+    """Un lead organico necesita el email del cliente (para avisarle de las compras)."""
+
+    code = "CLIENT_EMAIL_REQUIRED"
+
+
 class InvalidPostalCodeError(ValidationError):
     """El codigo postal no tiene un formato valido."""
 
@@ -442,6 +448,7 @@ __all__ = [
     "CatalogSlugTakenError",
     "CategoryMismatchError",
     "CategoryNotFoundError",
+    "ClientEmailRequiredError",
     "ClientNameRequiredError",
     "ConsentDateInFutureError",
     "ConsentRequiredError",
