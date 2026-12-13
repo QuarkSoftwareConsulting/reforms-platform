@@ -68,6 +68,27 @@ const CATEGORIES: CatalogCategory[] = [
 
 const checkbox = () => screen.getByRole("checkbox", { name: t.dailyDigestLabel }) as HTMLInputElement;
 
+function savedProfessional(): Partial<Professional> {
+  return {
+    business_name: "Reformas Lopez",
+    phone: "612345678",
+    postal_code: "28001",
+    service_radius_km: 25,
+    categories: [{ id: CARPENTRY, name: "Carpinteria" } as never],
+    services: [],
+    professional_type: null,
+    legal_name: null,
+    tax_id: null,
+    address: null,
+    profile_photo: null,
+    logo: null,
+    work_photos: [],
+    documents: [],
+    verification: { status: "incomplete", missing: [] } as never,
+    daily_digest_enabled: false,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   search = "token=abc.def";
@@ -92,29 +113,40 @@ describe("Mi perfil: casilla del resumen diario", () => {
   });
 
   it("shows the saved choice after a reload", () => {
-    professional = {
-      business_name: "Reformas Lopez",
-      phone: "612345678",
-      postal_code: "28001",
-      service_radius_km: 25,
-      categories: [{ id: CARPENTRY, name: "Carpinteria" } as never],
-      services: [],
-      professional_type: null,
-      legal_name: null,
-      tax_id: null,
-      address: null,
-      profile_photo: null,
-      logo: null,
-      work_photos: [],
-      documents: [],
-      verification: { status: "incomplete", missing: [] } as never,
-      daily_digest_enabled: false,
-    };
+    professional = savedProfessional();
 
     renderWithIntl(<ProfileForm categories={CATEGORIES} />);
 
     expect(checkbox().checked).toBe(false);
   });
+
+  it("does not send the digest choice when the user did not change it", async () => {
+    // Pestana abierta antes de darse de baja por el enlace: guardar otra cosa no puede
+    // reactivar el resumen con el valor viejo de la casilla.
+    professional = { ...savedProfessional(), daily_digest_enabled: true };
+    upsertProfile.mockResolvedValue({ verification: { status: "incomplete", missing: ["documents"] } });
+    const user = userEvent.setup();
+    renderWithIntl(<ProfileForm categories={CATEGORIES} />);
+
+    await user.click(screen.getByRole("button", { name: messages.common.save }));
+
+    await waitFor(() => expect(upsertProfile).toHaveBeenCalledTimes(1));
+    expect(upsertProfile.mock.calls[0]?.[0]).not.toHaveProperty("daily_digest_enabled");
+  });
+
+  it("sends the digest choice when the user changed it", async () => {
+    professional = savedProfessional();
+    upsertProfile.mockResolvedValue({ verification: { status: "incomplete", missing: ["documents"] } });
+    const user = userEvent.setup();
+    renderWithIntl(<ProfileForm categories={CATEGORIES} />);
+
+    await user.click(checkbox());
+    await user.click(screen.getByRole("button", { name: messages.common.save }));
+
+    await waitFor(() => expect(upsertProfile).toHaveBeenCalledTimes(1));
+    expect(upsertProfile.mock.calls[0]?.[0]).toMatchObject({ daily_digest_enabled: true });
+  });
+
 
   it("sends the checked choice to the API when saving", async () => {
     upsertProfile.mockResolvedValue({
@@ -152,6 +184,24 @@ describe("Pagina de baja del resumen diario", () => {
 
     expect(unsubscribeDailyDigest).toHaveBeenCalledWith("abc.def");
     expect(await screen.findByText(u.doneTitle)).toBeTruthy();
+  });
+
+  it("a temporary failure keeps the link usable and lets the professional retry", async () => {
+    unsubscribeDailyDigest
+      .mockRejectedValueOnce(new ApiError(503, { code: "SERVICE_UNAVAILABLE", message: "x", details: null }))
+      .mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    renderWithIntl(<DigestUnsubscribe />);
+
+    await user.click(screen.getByRole("button", { name: u.confirm }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(u.invalidTitle)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: u.confirm }));
+
+    expect(await screen.findByText(u.doneTitle)).toBeTruthy();
+    expect(unsubscribeDailyDigest).toHaveBeenCalledTimes(2);
   });
 
   it("shows the translated error for a tampered token", async () => {

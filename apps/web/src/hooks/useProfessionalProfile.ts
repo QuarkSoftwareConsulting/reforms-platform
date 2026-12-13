@@ -9,7 +9,7 @@
  */
 
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { ProfessionalType } from "@/helpers/professionalOptions";
 import { professionalProfileSchema } from "@/helpers/validators";
@@ -148,6 +148,9 @@ export function useProfessionalProfile(): ProfessionalProfileState {
   const professional = auth.me?.professional ?? null;
 
   const [values, setValues] = useState<ProfileValues>(() => initialValues(professional));
+  // Valor de la casilla del resumen al abrir el formulario: solo se envia si cambia, para
+  // que guardar desde una pestana vieja no deshaga una baja hecha desde el correo.
+  const digestBaseline = useRef(values.dailyDigestEnabled);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -240,10 +243,13 @@ export function useProfessionalProfile(): ProfessionalProfileState {
           profile_photo_key: values.profilePhoto?.key ?? null,
           logo_key: values.logo?.key ?? null,
           work_photo_keys: data.workPhotoKeys,
-          daily_digest_enabled: data.dailyDigestEnabled,
+          ...(data.dailyDigestEnabled !== digestBaseline.current && {
+            daily_digest_enabled: data.dailyDigestEnabled,
+          }),
         },
         locale,
       );
+      digestBaseline.current = updated.daily_digest_enabled ?? data.dailyDigestEnabled;
       await auth.refreshMe({ silent: true });
       setSaved(true);
       // Un alta completa que aun no se ha enviado pasa por la confirmacion: no hay

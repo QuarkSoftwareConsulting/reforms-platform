@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useApiError } from "@/hooks/useApiError";
 import { path, type AppLocale } from "@/i18n/routing";
+import { ApiError } from "@/services/api";
 import { notificationsService } from "@/services/notifications.service";
 
 type Phase = "ask" | "done" | "failed";
@@ -39,7 +40,11 @@ export function DigestUnsubscribe() {
       setPhase("done");
     } catch (caught) {
       setError(translateError(caught));
-      setPhase("failed");
+      // Solo un token rechazado por el servidor invalida el enlace. Un fallo pasajero (sin
+      // red, servidor caido) deja la pagina como estaba para poder reintentar.
+      if (caught instanceof ApiError && caught.code === "INVALID_UNSUBSCRIBE_TOKEN") {
+        setPhase("failed");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -74,6 +79,7 @@ export function DigestUnsubscribe() {
     <Card className="space-y-4 text-center">
       <h1 className="text-h1 font-bold text-ink">{t("title")}</h1>
       <p className="text-secondary">{t("body")}</p>
+      {error && <Alert tone="error">{error}</Alert>}
       <Button size="lg" loading={submitting} onClick={() => void confirm()}>
         {t("confirm")}
       </Button>
