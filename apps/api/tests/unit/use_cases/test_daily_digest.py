@@ -302,6 +302,64 @@ class TestRecipients:
         assert [m.to.value for m in world.email_sender.sent] == ["pro@example.com"]
 
 
+class TestRobustness:
+    async def test_an_error_with_one_professional_does_not_stop_the_rest(
+        self, world: World, setup: Setup, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        other_user = world.add_user(email=_email("otra@example.com"), firebase_uid="uid-2")
+        _add_subscriber(world, user_id=other_user.id, category_ids={setup.category.id})
+        setup.add_lead()
+        real_get = world.users.get
+
+        async def broken_for_the_first(user_id: UUID) -> User | None:
+            if user_id == setup.user.id:
+                raise RuntimeError("dato corrupto")
+            return await real_get(user_id)
+
+        monkeypatch.setattr(world.users, "get", broken_for_the_first)
+
+        report = await run_digest(world)
+
+        assert (report.queued, report.failed) == (1, 1)
+        assert [m.to.value for m in world.email_sender.sent] == ["otra@example.com"]
+
+    async def test_who_unsubscribes_while_the_run_is_going_is_not_queued(
+        self, world: World, setup: Setup, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        setup.add_lead()
+        real_count = world.leads.count
+
+        async def unsubscribe_meanwhile(filters: object) -> int:
+            # Se da de baja despues de leer la lista y antes de encolar su resumen.
+            setup.stored().daily_digest_enabled = False
+            return await real_count(filters)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(world.leads, "count", unsubscribe_meanwhile)
+
+        report = await run_digest(world)
+
+        assert report.queued == 0
+        assert world.email_sender.sent == []
+
+    async def test_a_run_before_noon_warns_that_it_is_not_todays_digest(
+        self, world: World, setup: Setup, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        world.clock.set(TODAY_NOON - timedelta(minutes=5))
+
+        with caplog.at_level("WARNING"):
+            await world.send_digest.execute()
+
+        assert any("resumen_diario_fuera_de_hora" in r.getMessage() for r in caplog.records)
+
+    async def test_a_late_run_does_not_warn(
+        self, world: World, setup: Setup, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level("WARNING"):
+            await world.send_digest.execute()
+
+        assert not any("fuera_de_hora" in r.getMessage() for r in caplog.records)
+
+
 class TestSending:
     async def test_sends_new_requests_with_unsubscribe_link_and_one_click_header(
         self, world: World, setup: Setup

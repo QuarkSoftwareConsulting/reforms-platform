@@ -319,7 +319,7 @@ UTC, o con el cambio de hora saldría a las 11:00 o a las 13:00), por ejemplo co
 Scheduler:
 
 - `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token`; responde
-  `200 {"queued": N, "skipped": N}`. O sin HTTP:
+  `200 {"queued": N, "skipped": N, "failed": N}`. O sin HTTP:
   `cd apps/api && uv run python -m app.jobs.send_daily_digest`.
 - No envía: deja cada resumen en la cola de correos con la clave `profesional:día`, y lo
   entrega el job de `send-notifications` (abajo). Repetir el envío, o lanzarlo dos veces a la

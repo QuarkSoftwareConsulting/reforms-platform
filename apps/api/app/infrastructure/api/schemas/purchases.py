@@ -47,6 +47,7 @@ class DailyDigestReportOut(ApiModel):
 
     queued: int
     skipped: int
+    failed: int
 
 
 class DeliveredEmailsOut(ApiModel):

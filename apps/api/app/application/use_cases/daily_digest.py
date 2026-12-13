@@ -135,11 +135,13 @@ class DigestReport:
     """Contadores del envio: es lo unico que el job y el endpoint cron devuelven.
 
     `queued`: resumenes nuevos en la cola. `skipped`: profesionales sin nada que contar o
-    cuyo resumen de ese dia ya estaba encolado.
+    cuyo resumen de ese dia ya estaba encolado. `failed`: profesionales con un error
+    inesperado; el resto se procesa igual y repetir el envio los reintenta.
     """
 
     queued: int = 0
     skipped: int = 0
+    failed: int = 0
 
 
 @dataclass(slots=True)
@@ -158,17 +160,43 @@ class SendDailyDigest:
     api_url: str
 
     async def execute(self) -> DigestReport:
-        start, end, day = digest_window(self.clock.now())
-        queued = skipped = 0
+        now = self.clock.now()
+        start, end, day = digest_window(now)
+        if day != now.astimezone(DIGEST_TIMEZONE).date():
+            # Antes de las 12:00 de Madrid toca el envio de ayer, que ya estara encolado: el
+            # de hoy no sale. Suele ser un cron programado en UTC o con el reloj adelantado.
+            logger.warning(
+                "resumen_diario_fuera_de_hora: dia=%s; el envio de hoy es a las 12:00 de Madrid",
+                day.isoformat(),
+            )
+        queued = skipped = failed = 0
         for professional in await self.professionals.list_daily_digest_recipients():
-            if await self._enqueue_for(professional, start=start, end=end, day=day):
+            try:
+                # Una transaccion por profesional: si algo falla, se deshace solo lo suyo
+                # y la sesion queda limpia para el siguiente.
+                async with self.uow:
+                    enqueued = await self._enqueue_for(professional, start=start, end=end, day=day)
+            except Exception as exc:
+                # Solo el tipo: el mensaje podria citar datos del profesional.
+                logger.error(
+                    "resumen_diario_fallido: professional=%s error=%s",
+                    professional.id,
+                    type(exc).__name__,
+                )
+                failed += 1
+                continue
+            if enqueued:
                 queued += 1
             else:
                 skipped += 1
         logger.info(
-            "resumen_diario: dia=%s encolados=%d omitidos=%d", day.isoformat(), queued, skipped
+            "resumen_diario: dia=%s encolados=%d omitidos=%d fallidos=%d",
+            day.isoformat(),
+            queued,
+            skipped,
+            failed,
         )
-        return DigestReport(queued=queued, skipped=skipped)
+        return DigestReport(queued=queued, skipped=skipped, failed=failed)
 
     async def _enqueue_for(
         self, professional: Professional, *, start: datetime, end: datetime, day: date
@@ -204,14 +232,18 @@ class SendDailyDigest:
         rows = await self.leads.search(filters, requester_professional_id=professional.id)
 
         message = self._compose(professional, user.email, rows, active, total)
-        async with self.uow:
-            # La clave unica de la cola es el cerrojo: si otra ejecucion ya lo encolo
-            # (antes o a la vez), esta no anade nada.
-            return await self.outbox.enqueue(
-                kind=OUTBOX_KIND,
-                business_key=digest_business_key(professional.id, day),
-                message=message,
-            )
+        # Justo antes de encolar se vuelve a leer: quien se dio de baja (o fue rechazado)
+        # mientras se recorria la lista ya no recibe este resumen.
+        current = await self.professionals.get(professional.id)
+        if current is None or not current.daily_digest_enabled or not current.is_approved:
+            return False
+        # La clave unica de la cola es el cerrojo: si otra ejecucion ya lo encolo (antes o
+        # a la vez), esta no anade nada.
+        return await self.outbox.enqueue(
+            kind=OUTBOX_KIND,
+            business_key=digest_business_key(professional.id, day),
+            message=message,
+        )
 
     async def _can_buy(self, professional: Professional) -> bool:
         # Se comprueba al llegar a cada uno, no al empezar: quien se queda sin saldo

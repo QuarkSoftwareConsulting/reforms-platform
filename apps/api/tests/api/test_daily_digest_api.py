@@ -160,9 +160,13 @@ class TestCronEndpoint:
         response = await api.post(CRON_URL, headers=headers)
 
         assert response.status_code == 200
-        assert response.json() == {"queued": 1, "skipped": 0}
+        assert response.json() == {"queued": 1, "skipped": 0, "failed": 0}
         # Repetir el envio el mismo dia no encola otro.
-        assert (await api.post(CRON_URL, headers=headers)).json() == {"queued": 0, "skipped": 1}
+        assert (await api.post(CRON_URL, headers=headers)).json() == {
+            "queued": 0,
+            "skipped": 1,
+            "failed": 0,
+        }
         await api.post(DELIVER_URL, headers=headers)
         (message,) = fake_email_sender.sent
         assert message.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
@@ -172,7 +176,7 @@ class TestCronEndpoint:
         await publish_lead(api, carpentry_category)
         fake_clock.advance(days=1)
         response = await api.post(CRON_URL, headers=headers)
-        assert response.json() == {"queued": 0, "skipped": 0}
+        assert response.json() == {"queued": 0, "skipped": 0, "failed": 0}
         await api.post(DELIVER_URL, headers=headers)
         assert len(fake_email_sender.sent) == 1
 

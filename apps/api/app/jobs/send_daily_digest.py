@@ -31,8 +31,16 @@ async def main() -> int:
         async with infra.session_factory() as session:
             container = RequestContainer.build(infra, session)
             report = await container.send_daily_digest.execute()
-        logger.info("resumen_diario_encolado", queued=report.queued, skipped=report.skipped)
-        print(f"Resumen diario: {report.queued} encolados, {report.skipped} omitidos")
+        logger.info(
+            "resumen_diario_encolado",
+            queued=report.queued,
+            skipped=report.skipped,
+            failed=report.failed,
+        )
+        print(
+            f"Resumen diario: {report.queued} encolados, {report.skipped} omitidos, "
+            f"{report.failed} fallidos"
+        )
     finally:
         await infra.engine.dispose()
     return 0
