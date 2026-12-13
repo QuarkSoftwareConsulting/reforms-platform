@@ -26,8 +26,8 @@ class Setup:
         self.world = world
         self.category = world.add_category()
         self.user: User = world.add_user(email=_email("pro@example.com"))
-        self.professional: Professional = world.add_professional(
-            user_id=self.user.id, category_ids={self.category.id}
+        self.professional: Professional = _add_subscriber(
+            world, user_id=self.user.id, category_ids={self.category.id}
         )
 
     def add_lead(self, *, hours_ago: float = 1, **kwargs: object) -> UUID:
@@ -52,16 +52,22 @@ def _email(value: str) -> Email:
     return Email(value)
 
 
+def _add_subscriber(world: World, **kwargs: object) -> Professional:
+    """Profesional que ya activo el resumen desde su perfil (desactivado por defecto, D5)."""
+    kwargs.setdefault("daily_digest_enabled", True)
+    return world.add_professional(**kwargs)
+
+
 @pytest.fixture
 def setup(world: World) -> Setup:
     return Setup(world)
 
 
 class TestDefaults:
-    def test_a_new_professional_has_the_digest_on(self) -> None:
+    def test_a_new_professional_has_the_digest_off(self) -> None:
+        # D5: nobody gets a daily email they did not ask for; it is enabled from the profile.
         professional = make_professional()
-        assert professional.daily_digest_enabled is True
-        assert professional.daily_digest_last_sent_at is None
+        assert professional.daily_digest_enabled is False
 
 
 class TestSending:
@@ -167,7 +173,7 @@ class TestSending:
     ) -> None:
         other_category = world.add_category(slug="fontaneria", name_es="Fontaneria")
         other_user = world.add_user(email=_email("otra@example.com"), firebase_uid="uid-2")
-        world.add_professional(user_id=other_user.id, category_ids={other_category.id})
+        _add_subscriber(world, user_id=other_user.id, category_ids={other_category.id})
         setup.add_lead(title="Para el primero")
         setup.add_lead(category_id=other_category.id, title="Para la segunda")
         world.email_sender.fail_next = True
@@ -189,13 +195,14 @@ class TestSending:
     ) -> None:
         setup.add_lead()
         rejected_user = world.add_user(email=_email("rech@example.com"), firebase_uid="uid-r")
-        world.add_professional(
+        _add_subscriber(
+            world,
             user_id=rejected_user.id,
             category_ids={setup.category.id},
             verification_status=VerificationStatus.REJECTED,
         )
         bare_user = world.add_user(email=_email("sin@example.com"), firebase_uid="uid-s")
-        world.add_professional(user_id=bare_user.id, category_ids=set())
+        _add_subscriber(world, user_id=bare_user.id, category_ids=set())
 
         await world.send_digest.execute()
 
@@ -253,7 +260,7 @@ class TestUnsubscribe:
         self, world: World, setup: Setup
     ) -> None:
         other_user = world.add_user(email=_email("otra@example.com"), firebase_uid="uid-2")
-        other = world.add_professional(user_id=other_user.id, category_ids={setup.category.id})
+        other = _add_subscriber(world, user_id=other_user.id, category_ids={setup.category.id})
 
         await world.unsubscribe_digest.execute(setup.token())
 
@@ -306,7 +313,7 @@ class TestUnsubscribe:
 
 
 class TestProfileCheckbox:
-    async def test_turning_it_off_in_the_profile_excludes_the_professional(
+    async def test_it_starts_off_and_is_turned_on_and_off_from_the_profile(
         self, world: World
     ) -> None:
         category = world.add_category()
@@ -319,7 +326,12 @@ class TestProfileCheckbox:
             category_ids={category.id},
         )
         created = await world.upsert_profile.execute(user_id=user.id, data=data)
-        assert created.daily_digest_enabled is True
+        assert created.daily_digest_enabled is False
+
+        enabled = await world.upsert_profile.execute(
+            user_id=user.id, data=replace(data, daily_digest_enabled=True)
+        )
+        assert enabled.daily_digest_enabled is True
 
         saved = await world.upsert_profile.execute(
             user_id=user.id, data=replace(data, daily_digest_enabled=False)

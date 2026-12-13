@@ -276,9 +276,9 @@ class ProfessionalRow(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     rejection_reason: Mapped[str | None] = mapped_column(Text)
 
     # --- Avisos ---
-    # El server_default activa el resumen para los perfiles que ya existian (D5).
+    # Desactivado por defecto, tambien para los perfiles que ya existian (D5).
     daily_digest_enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("true")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     daily_digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

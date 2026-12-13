@@ -309,8 +309,8 @@ seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**
 Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
 `cd apps/api && uv run python -m app.jobs.release_reservations`.
 
-**Resumen diario a los profesionales.** Cada profesional con el aviso activado (por defecto
-sí; casilla en "Mi perfil") recibe un correo con las solicitudes nuevas de sus oficios y su
+**Resumen diario a los profesionales.** Cada profesional con el aviso activado (viene
+desactivado y se activa con la casilla de "Mi perfil") recibe un correo con las solicitudes nuevas de sus oficios y su
 zona desde el último resumen. Se programa igual que la liberación de reservas, **una vez al
 día**: `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token` (responde
 `200 {"sent": N, "skipped": N, "failed": N}`) o

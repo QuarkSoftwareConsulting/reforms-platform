@@ -219,10 +219,15 @@ async def test_for_update_of_an_unknown_professional_is_none(session: AsyncSessi
     assert await SqlAlchemyProfessionalRepository(session).get_for_update(uuid4()) is None
 
 
-async def test_daily_digest_choice_round_trips_and_defaults_to_on(
+async def test_daily_digest_choice_round_trips_and_defaults_to_off(
     session: AsyncSession, madrid_carpenter: Professional
 ) -> None:
     repo = SqlAlchemyProfessionalRepository(session)
+    assert (await reload(session, madrid_carpenter)).daily_digest_enabled is False
+
+    madrid_carpenter.daily_digest_enabled = True
+    await repo.update(madrid_carpenter)
+    await session.commit()
     assert (await reload(session, madrid_carpenter)).daily_digest_enabled is True
 
     madrid_carpenter.daily_digest_enabled = False
@@ -239,6 +244,10 @@ async def test_digest_recipients_exclude_opt_outs_rejected_and_those_without_tra
     session: AsyncSession, madrid_carpenter: Professional
 ) -> None:
     repo = SqlAlchemyProfessionalRepository(session)
+    assert await repo.list_daily_digest_recipients() == []
+
+    madrid_carpenter.daily_digest_enabled = True
+    await repo.update(madrid_carpenter)
     assert [p.id for p in await repo.list_daily_digest_recipients()] == [madrid_carpenter.id]
 
     madrid_carpenter.verification_status = VerificationStatus.REJECTED

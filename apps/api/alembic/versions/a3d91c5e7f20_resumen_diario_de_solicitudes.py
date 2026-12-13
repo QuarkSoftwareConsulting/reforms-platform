@@ -19,12 +19,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # El server_default rellena a los profesionales que ya existen: avisos activados
-    # por defecto tambien para ellos (decision D5).
+    # El server_default rellena a los profesionales que ya existen: el resumen queda
+    # desactivado tambien para ellos y cada uno lo activa desde su perfil (decision D5).
     op.add_column(
         "professionals",
         sa.Column(
-            "daily_digest_enabled", sa.Boolean(), server_default=sa.text("true"), nullable=False
+            "daily_digest_enabled", sa.Boolean(), server_default=sa.text("false"), nullable=False
         ),
     )
     op.add_column(

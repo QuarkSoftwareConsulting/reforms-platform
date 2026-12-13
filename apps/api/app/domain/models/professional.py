@@ -172,8 +172,9 @@ class Professional:
     rejection_reason: str | None = None
 
     # --- Avisos ---
-    daily_digest_enabled: bool = True
-    """Recibe el resumen diario de solicitudes nuevas. Activado por defecto (decision D5)."""
+    daily_digest_enabled: bool = False
+    """Recibe el resumen diario de solicitudes nuevas. Desactivado por defecto (decision D5):
+    cada profesional lo activa desde su perfil."""
     daily_digest_last_sent_at: datetime | None = None
     """Hasta cuando cubre el ultimo resumen enviado: el siguiente empieza ahi."""
 
