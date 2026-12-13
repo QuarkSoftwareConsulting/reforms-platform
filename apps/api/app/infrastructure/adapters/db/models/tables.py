@@ -28,6 +28,7 @@ from app.domain.models import (
     FlagEnvironment,
     LeadSource,
     LeadStatus,
+    OutboundEmailStatus,
     ProfessionalType,
     ProjectSchedule,
     PropertyType,
@@ -45,6 +46,11 @@ from app.infrastructure.adapters.db.models.base import (
 # Los enums se materializan en Postgres para que la BD rechace valores invalidos.
 flag_environment_enum = Enum(
     FlagEnvironment, name="flag_environment", values_callable=lambda e: [m.value for m in e]
+)
+outbound_email_status_enum = Enum(
+    OutboundEmailStatus,
+    name="outbound_email_status",
+    values_callable=lambda e: [m.value for m in e],
 )
 user_role_enum = Enum(UserRole, name="user_role", values_callable=lambda e: [m.value for m in e])
 lead_status_enum = Enum(
@@ -738,3 +744,44 @@ __all__ = [
     "SubscriptionPriceRow",
     "UserRow",
 ]
+
+
+class OutboundEmailRow(Base):
+    """Cola de correos (outbox): se escribe con el hecho que avisa y la vacia un job.
+
+    `id` lo pone el dominio (`IdGeneratorPort`) y las fechas el `ClockPort`: sin
+    `server_default`, que seria un segundo reloj para la espera entre reintentos.
+    """
+
+    __tablename__ = "outbound_emails"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(60), nullable=False)
+    business_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(320), nullable=False)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    text_body: Mapped[str] = mapped_column(Text, nullable=False)
+    html_body: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[OutboundEmailStatus] = mapped_column(outbound_email_status_enum, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        # Cerrojo de idempotencia: el mismo aviso del mismo hecho se encola una vez.
+        UniqueConstraint("kind", "business_key", name="uq_outbound_emails_kind_business_key"),
+        # Lo que recorre el job: solo los pendientes, por orden de turno.
+        Index(
+            "ix_outbound_emails_due",
+            "next_attempt_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
+        # 5 = MAX_DELIVERY_ATTEMPTS del dominio: si cambia, migracion nueva.
+        CheckConstraint("attempts >= 0 AND attempts <= 5", name="attempts_in_range"),
+        CheckConstraint(
+            "(status = 'pending') = (next_attempt_at IS NOT NULL)", name="pending_has_next_attempt"
+        ),
+        CheckConstraint("(status = 'sent') = (sent_at IS NOT NULL)", name="sent_has_sent_at"),
+    )

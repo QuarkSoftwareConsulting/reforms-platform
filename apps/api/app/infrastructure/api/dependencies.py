@@ -44,6 +44,8 @@ from app.application.use_cases import (
     DeleteCategory,
     DeleteService,
     DeliverPasswordReset,
+    DeliverPendingEmails,
+    EmailOutbox,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -98,6 +100,7 @@ from app.infrastructure.adapters.db.repositories import (
     SqlAlchemyFeatureFlagRepository,
     SqlAlchemyInvoiceRepository,
     SqlAlchemyLeadRepository,
+    SqlAlchemyOutboundEmailRepository,
     SqlAlchemyPostalCodeRepository,
     SqlAlchemyProcessedEventRepository,
     SqlAlchemyProfessionalAccountRepository,
@@ -256,6 +259,7 @@ class RequestContainer:
     subscription_prices: SqlAlchemySubscriptionPriceRepository
     invoices: SqlAlchemyInvoiceRepository
     feature_flags: SqlAlchemyFeatureFlagRepository
+    outbound_emails: SqlAlchemyOutboundEmailRepository
 
     @classmethod
     def build(cls, infra: Infrastructure, session: AsyncSession) -> RequestContainer:
@@ -276,6 +280,7 @@ class RequestContainer:
             subscription_prices=SqlAlchemySubscriptionPriceRepository(session),
             invoices=SqlAlchemyInvoiceRepository(session),
             feature_flags=SqlAlchemyFeatureFlagRepository(session),
+            outbound_emails=SqlAlchemyOutboundEmailRepository(session),
         )
 
     @property
@@ -544,6 +549,19 @@ class RequestContainer:
             clock=self.infra.clock,
             uow=self.uow,
             credit=self.credit,
+        )
+
+    @property
+    def email_outbox(self) -> EmailOutbox:
+        return EmailOutbox(emails=self.outbound_emails, clock=self.infra.clock, ids=self.infra.ids)
+
+    @property
+    def deliver_pending_emails(self) -> DeliverPendingEmails:
+        return DeliverPendingEmails(
+            emails=self.outbound_emails,
+            sender=self.infra.email_sender,
+            clock=self.infra.clock,
+            uow=self.uow,
         )
 
     @property

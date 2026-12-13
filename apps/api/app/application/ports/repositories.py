@@ -21,6 +21,7 @@ from app.domain.models import (
     Lead,
     LeadSource,
     LeadStatus,
+    OutboundEmail,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -562,3 +563,26 @@ class SubscriptionPriceRepositoryPort(ABC):
     @abstractmethod
     async def current(self) -> SubscriptionPrice | None:
         """La mas reciente, o None si el admin aun no la ha fijado."""
+
+
+class OutboundEmailRepositoryPort(ABC):
+    """Cola de correos pendientes de entrega (outbox)."""
+
+    @abstractmethod
+    async def enqueue(self, email: OutboundEmail) -> bool:
+        """Guarda el correo y devuelve True si es nuevo.
+
+        False si ya habia uno con el mismo `(kind, business_key)`: no se toca el que
+        existe, este o no enviado. Es lo que impide avisar dos veces del mismo hecho.
+        """
+
+    @abstractmethod
+    async def claim_next_due(self, *, now: datetime) -> OutboundEmail | None:
+        """Bloquea el pendiente mas antiguo cuyo intento ya toca, saltando los bloqueados.
+
+        El bloqueo dura hasta el final de la transaccion: otra ejecucion del job no ve
+        este correo mientras se envia, y no espera por el, coge el siguiente.
+        """
+
+    @abstractmethod
+    async def update(self, email: OutboundEmail) -> OutboundEmail: ...

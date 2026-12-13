@@ -327,6 +327,13 @@ Pendiente:
 - Correo al cliente con los profesionales que compraron: al llegar a 5 compras o a las
   24 h con los que haya.
 - Botón de WhatsApp tras la compra y "generar factura".
+- Hecho (2026-12-13, #78): cola de correos (`outbound_emails`) y job `send_notifications`
+  (también `POST /internal/jobs/send-notifications`). Quien avisa encola con
+  `EmailOutbox.enqueue(kind, business_key, message)` dentro de su transacción; la clave
+  única `(kind, business_key)` evita duplicados. Reintentos a 5/10/20/40 min y `failed` al
+  quinto intento; `FOR UPDATE SKIP LOCKED` para ejecuciones simultáneas. Es la base de
+  #79, #81, #82 y #83, que aún no la usan. Falta distinguir en el adaptador de SendGrid un
+  rechazo definitivo (4xx) de uno temporal (#79).
 - Hecho por adelantado (2026-10-18), por si las facturas se quedan en Stripe: las de la
   mensualidad llevan razón social, NIF y domicilio del profesional (se sincronizan con el
   perfil), desglosan el IVA (21 % incluido; la app crea el tipo en Stripe) y se guardan en

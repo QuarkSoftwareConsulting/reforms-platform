@@ -13,7 +13,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.infrastructure.api.dependencies import ContainerDep, InfraDep
-from app.infrastructure.api.schemas.purchases import ReleasedReservationsOut
+from app.infrastructure.api.schemas.purchases import DeliveredEmailsOut, ReleasedReservationsOut
 
 logger = structlog.get_logger(__name__)
 
@@ -53,3 +53,17 @@ async def release_reservations(container: ContainerDep) -> ReleasedReservationsO
     logger.info("reservas_liberadas", count=released, origin="http")
     # Solo el contador: ni ids de compra ni de profesional salen por aqui.
     return ReleasedReservationsOut(released=released)
+
+
+@router.post("/send-notifications", response_model=DeliveredEmailsOut)
+async def send_notifications(container: ContainerDep) -> DeliveredEmailsOut:
+    """Mismo caso de uso que `python -m app.jobs.send_notifications`."""
+    report = await container.deliver_pending_emails.execute()
+    logger.info(
+        "correos_procesados",
+        sent=report.sent,
+        retrying=report.retrying,
+        failed=report.failed,
+        origin="http",
+    )
+    return DeliveredEmailsOut(sent=report.sent, retrying=report.retrying, failed=report.failed)

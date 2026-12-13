@@ -29,6 +29,8 @@ from app.application.use_cases import (
     DeleteCategory,
     DeleteService,
     DeliverPasswordReset,
+    DeliverPendingEmails,
+    EmailOutbox,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -106,6 +108,7 @@ from tests.fakes import (
     InMemoryFeatureFlagRepository,
     InMemoryInvoiceRepository,
     InMemoryLeadRepository,
+    InMemoryOutboundEmailRepository,
     InMemoryPostalCodeRepository,
     InMemoryProcessedEventRepository,
     InMemoryProfessionalAccountRepository,
@@ -163,6 +166,9 @@ class World:
         default_factory=InMemoryFeatureFlagRepository
     )
     rate_limiter: InMemoryRateLimiter = field(default_factory=InMemoryRateLimiter)
+    outbound_emails: InMemoryOutboundEmailRepository = field(
+        default_factory=InMemoryOutboundEmailRepository
+    )
     invoices: InMemoryInvoiceRepository = field(default_factory=InMemoryInvoiceRepository)
     private_storage: FakeStorage = field(
         default_factory=lambda: FakeStorage(base_url="https://private.test/reforma-hub")
@@ -189,6 +195,8 @@ class World:
     handle_event: HandlePaymentEvent = field(init=False)
     my_purchases: ListMyPurchases = field(init=False)
     release_reservations: ReleaseExpiredReservations = field(init=False)
+    email_outbox: EmailOutbox = field(init=False)
+    deliver_emails: DeliverPendingEmails = field(init=False)
     sync_user: SyncUserFromIdentity = field(init=False)
     upsert_profile: UpsertProfessionalProfile = field(init=False)
     get_profile: GetProfessionalProfile = field(init=False)
@@ -348,6 +356,11 @@ class World:
             clock=self.clock,
             uow=self.uow,
             credit=self.credit,
+        )
+        self.outbound_emails.uow = self.uow
+        self.email_outbox = EmailOutbox(emails=self.outbound_emails, clock=self.clock, ids=self.ids)
+        self.deliver_emails = DeliverPendingEmails(
+            emails=self.outbound_emails, sender=self.email_sender, clock=self.clock, uow=self.uow
         )
         self.sync_user = SyncUserFromIdentity(
             users=self.users, clock=self.clock, ids=self.ids, uow=self.uow

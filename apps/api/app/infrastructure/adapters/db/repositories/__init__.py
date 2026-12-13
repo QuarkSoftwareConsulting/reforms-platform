@@ -13,6 +13,9 @@ from app.infrastructure.adapters.db.repositories.feature_flag_repository import 
     SqlAlchemyFeatureFlagRepository,
 )
 from app.infrastructure.adapters.db.repositories.lead_repository import SqlAlchemyLeadRepository
+from app.infrastructure.adapters.db.repositories.outbound_email_repository import (
+    SqlAlchemyOutboundEmailRepository,
+)
 from app.infrastructure.adapters.db.repositories.purchase_repository import (
     SqlAlchemyPurchaseRepository,
 )
@@ -31,6 +34,7 @@ __all__ = [
     "SqlAlchemyFeatureFlagRepository",
     "SqlAlchemyInvoiceRepository",
     "SqlAlchemyLeadRepository",
+    "SqlAlchemyOutboundEmailRepository",
     "SqlAlchemyPostalCodeRepository",
     "SqlAlchemyProcessedEventRepository",
     "SqlAlchemyProfessionalAccountRepository",
