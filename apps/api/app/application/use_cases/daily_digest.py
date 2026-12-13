@@ -52,14 +52,16 @@ logger = logging.getLogger(__name__)
 TEMPLATE = "daily_digest"
 # Tipo en la cola de correos: junto con `profesional:dia` es la identidad del aviso.
 OUTBOX_KIND = "daily_digest"
+# El perfil no guarda el idioma del profesional: el resumen sale siempre en espanol. Las
+# plantillas en ingles existen para cuando se guarde (y las exige el test de paridad).
 DEFAULT_LOCALE = "es"
 # Cuantas solicitudes se detallan en el correo; el resto se resume en "y N mas".
 MAX_LEADS_IN_DIGEST = 10
 # El envio es a las 12:00 de Madrid, tambien con el cambio de hora (issue #81, D4).
 DIGEST_TIMEZONE = ZoneInfo("Europe/Madrid")
 DIGEST_HOUR = time(12, 0)
-# Rutas: la baja de un clic es un POST de la API; la pagina de confirmacion, de la web
-# (apps/web: routes.unsubscribeDigest).
+# Rutas: la baja de un clic es un POST de la API; las paginas son de la web y deben coincidir
+# con apps/web/src/i18n/routing.ts (unsubscribeDigest, projects y profile).
 API_UNSUBSCRIBE_PATH = "/api/v1/notifications/daily-digest/unsubscribe"
 WEB_UNSUBSCRIBE_PATH = "/baja-resumen"
 WEB_LEADS_PATH = "/proyectos"

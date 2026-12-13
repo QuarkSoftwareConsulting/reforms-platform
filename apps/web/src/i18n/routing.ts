@@ -20,8 +20,10 @@ export const routes = {
   home: "",
   publish: "/publicar",
   guaranteesPolicy: "/politica-de-garantias-y-devoluciones",
+  // El resumen diario enlaza aqui; el backend lo repite en `WEB_LEADS_PATH`.
   projects: "/proyectos",
   myContacts: "/mis-contactos",
+  // El resumen diario enlaza aqui; el backend lo repite en `WEB_PROFILE_PATH`.
   profile: "/perfil",
   subscription: "/suscripcion",
   login: "/login",
