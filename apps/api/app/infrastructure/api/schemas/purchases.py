@@ -42,6 +42,14 @@ class ReleasedReservationsOut(ApiModel):
     released: int
 
 
+class DailyDigestReportOut(ApiModel):
+    """Solo contadores. Los correos los entrega despues `send-notifications`."""
+
+    queued: int
+    skipped: int
+    failed: int
+
+
 class DeliveredEmailsOut(ApiModel):
     """Solo contadores: ni ids ni destinatarios salen por el endpoint interno."""
 

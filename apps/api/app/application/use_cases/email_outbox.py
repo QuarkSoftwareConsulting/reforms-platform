@@ -44,6 +44,7 @@ class EmailOutbox:
             text_body=message.text,
             html_body=message.html,
             now=self.clock.now(),
+            headers=message.headers,
         )
         created = await self.emails.enqueue(email)
         if not created:
@@ -105,6 +106,7 @@ class DeliverPendingEmails:
             subject=email.subject,
             text=email.text_body,
             html=email.html_body,
+            headers=email.headers,
         )
         try:
             await sender.send(message)

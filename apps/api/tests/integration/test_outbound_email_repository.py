@@ -51,6 +51,29 @@ async def test_enqueue_twice_the_same_fact_leaves_a_single_row(session: AsyncSes
     assert first.status is OutboundEmailStatus.PENDING
 
 
+async def test_headers_survive_the_round_trip(session: AsyncSession) -> None:
+    headers = {"List-Unsubscribe": "<https://api.example.com/baja?token=t>"}
+    outbox = EmailOutbox(
+        emails=SqlAlchemyOutboundEmailRepository(session),
+        clock=FakeClock(NOW),
+        ids=Uuid4Generator(),
+    )
+    await outbox.enqueue(
+        kind="daily_digest",
+        business_key="pro-1:2026-12-12",
+        message=EmailMessage(to=Email("pro@example.com"), subject="s", text="t", headers=headers),
+    )
+    await enqueue(session, "sin-cabeceras")
+
+    await session.commit()
+
+    rows = (await session.execute(select(OutboundEmailRow))).scalars().all()
+    assert {r.business_key: r.headers for r in rows} == {
+        "pro-1:2026-12-12": headers,
+        "sin-cabeceras": {},
+    }
+
+
 async def test_simultaneous_enqueue_of_the_same_fact_keeps_one(
     engine: AsyncEngine,
     session: AsyncSession,  # vacia las tablas antes del test

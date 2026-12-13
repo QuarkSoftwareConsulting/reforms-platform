@@ -13,7 +13,11 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.infrastructure.api.dependencies import ContainerDep, InfraDep
-from app.infrastructure.api.schemas.purchases import DeliveredEmailsOut, ReleasedReservationsOut
+from app.infrastructure.api.schemas.purchases import (
+    DailyDigestReportOut,
+    DeliveredEmailsOut,
+    ReleasedReservationsOut,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -53,6 +57,21 @@ async def release_reservations(container: ContainerDep) -> ReleasedReservationsO
     logger.info("reservas_liberadas", count=released, origin="http")
     # Solo el contador: ni ids de compra ni de profesional salen por aqui.
     return ReleasedReservationsOut(released=released)
+
+
+@router.post("/send-daily-digest", response_model=DailyDigestReportOut)
+async def send_daily_digest(container: ContainerDep) -> DailyDigestReportOut:
+    """Mismo caso de uso que `python -m app.jobs.send_daily_digest`."""
+    report = await container.send_daily_digest.execute()
+    logger.info(
+        "resumen_diario_encolado",
+        queued=report.queued,
+        skipped=report.skipped,
+        failed=report.failed,
+        origin="http",
+    )
+    # Solo contadores: ni destinatarios ni solicitudes salen por aqui.
+    return DailyDigestReportOut(queued=report.queued, skipped=report.skipped, failed=report.failed)
 
 
 @router.post("/send-notifications", response_model=DeliveredEmailsOut)

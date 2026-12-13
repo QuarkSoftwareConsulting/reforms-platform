@@ -69,6 +69,7 @@ from app.application.use_cases import (
     RequestPhotoUpload,
     RequestProfessionalUpload,
     RevokeAccessToken,
+    SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
@@ -78,6 +79,7 @@ from app.application.use_cases import (
     SubmitForReview,
     SubscriptionPricing,
     SyncUserFromIdentity,
+    UnsubscribeFromDailyDigest,
     UpdateCategory,
     UpdateService,
     UpsertProfessionalProfile,
@@ -91,7 +93,7 @@ from app.domain.models import (
     User,
 )
 from app.domain.value_objects import Coordinates, Money, PostalCode
-from app.infrastructure.adapters.email import JinjaEmailTemplates
+from app.infrastructure.adapters.email import HmacUnsubscribeTokens, JinjaEmailTemplates
 from tests.factories import (
     BARCELONA,
     MADRID,
@@ -131,6 +133,8 @@ from tests.fakes import (
 )
 
 WEB_URL = "https://reformahub.test"
+API_URL = "https://api.reformahub.test"
+UNSUBSCRIBE_SECRET = "test-unsubscribe-secret-0123456789abcdef"
 TOPUP = Money(1800, "EUR")
 ADMIN_TOPUP_PRICE_ID = "price_admin_topup"
 SMS_PER_ORIGIN = 3
@@ -211,6 +215,9 @@ class World:
     deliver_emails: DeliverPendingEmails = field(init=False)
     sync_user: SyncUserFromIdentity = field(init=False)
     upsert_profile: UpsertProfessionalProfile = field(init=False)
+    unsubscribe_tokens: HmacUnsubscribeTokens = field(init=False)
+    unsubscribe_digest: UnsubscribeFromDailyDigest = field(init=False)
+    send_digest: SendDailyDigest = field(init=False)
     get_profile: GetProfessionalProfile = field(init=False)
     list_categories: ListCategories = field(init=False)
     lowest_lead_price: GetLowestLeadPrice = field(init=False)
@@ -381,6 +388,24 @@ class World:
         )
         self.sync_user = SyncUserFromIdentity(
             users=self.users, clock=self.clock, ids=self.ids, uow=self.uow
+        )
+        self.unsubscribe_tokens = HmacUnsubscribeTokens(secret=UNSUBSCRIBE_SECRET)
+        self.unsubscribe_digest = UnsubscribeFromDailyDigest(
+            tokens=self.unsubscribe_tokens, professionals=self.professionals, uow=self.uow
+        )
+        self.send_digest = SendDailyDigest(
+            professionals=self.professionals,
+            accounts=self.accounts,
+            users=self.users,
+            leads=self.leads,
+            categories=self.categories,
+            clock=self.clock,
+            uow=self.uow,
+            outbox=self.email_outbox,
+            templates=templates,
+            tokens=self.unsubscribe_tokens,
+            web_url=WEB_URL,
+            api_url=API_URL,
         )
         self.upsert_profile = UpsertProfessionalProfile(
             professionals=self.professionals,

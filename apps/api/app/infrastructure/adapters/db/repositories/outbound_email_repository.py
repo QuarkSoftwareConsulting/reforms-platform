@@ -29,6 +29,7 @@ def _to_domain(row: OutboundEmailRow) -> OutboundEmail:
         next_attempt_at=row.next_attempt_at,
         sent_at=row.sent_at,
         last_error=row.last_error,
+        headers=dict(row.headers or {}),
     )
 
 
@@ -53,6 +54,7 @@ class SqlAlchemyOutboundEmailRepository(OutboundEmailRepositoryPort):
                 sent_at=email.sent_at,
                 last_error=email.last_error,
                 created_at=email.created_at,
+                headers=email.headers,
             )
             # Atomico frente a otra transaccion que encole lo mismo a la vez: un
             # "existe?" seguido de INSERT dejaria pasar a las dos.

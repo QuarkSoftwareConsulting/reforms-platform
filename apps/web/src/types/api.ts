@@ -263,6 +263,8 @@ export interface Professional {
   work_photos: Media[];
   documents: ProfessionalDocument[];
   verification: Verification;
+  /** Resumen diario de solicitudes nuevas por email. */
+  daily_digest_enabled: boolean;
 }
 
 export interface Me {

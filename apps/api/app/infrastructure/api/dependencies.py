@@ -28,6 +28,7 @@ from app.application.ports import (
     SecretGeneratorPort,
     StoragePort,
     TokenVerifierPort,
+    UnsubscribeTokenPort,
 )
 from app.application.use_cases import (
     AddProfessionalDocument,
@@ -85,6 +86,7 @@ from app.application.use_cases import (
     RequestPhotoUpload,
     RequestProfessionalUpload,
     RevokeAccessToken,
+    SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
@@ -94,6 +96,7 @@ from app.application.use_cases import (
     SubmitForReview,
     SubscriptionPricing,
     SyncUserFromIdentity,
+    UnsubscribeFromDailyDigest,
     UpdateCategory,
     UpdateService,
     UpsertProfessionalProfile,
@@ -123,6 +126,7 @@ from app.infrastructure.adapters.db.repositories import (
 from app.infrastructure.adapters.db.session import SqlAlchemyUnitOfWork
 from app.infrastructure.adapters.email import (
     ConsoleEmailSender,
+    HmacUnsubscribeTokens,
     JinjaEmailTemplates,
     SendGridEmailSender,
 )
@@ -190,6 +194,16 @@ def create_email_sender(settings: Settings) -> EmailPort | None:
             reply_to=settings.email_reply_to.strip(),
         )
     return None
+
+
+# Solo para development y test: `Settings` exige una clave propia en staging y produccion.
+DEV_UNSUBSCRIBE_SECRET = "dev-only-unsubscribe-secret-not-for-production"
+
+
+def create_unsubscribe_tokens(settings: Settings) -> UnsubscribeTokenPort:
+    return HmacUnsubscribeTokens(
+        secret=settings.unsubscribe_token_secret.strip() or DEV_UNSUBSCRIBE_SECRET
+    )
 
 
 @dataclass(slots=True)
@@ -317,6 +331,31 @@ class RequestContainer:
             max_purchases=self.infra.settings.lead_max_purchases,
             service_area=ServiceArea.from_prefixes(self.infra.settings.covered_postal_prefixes),
             phone_verifier=self.infra.phone_verifier,
+        )
+
+    @property
+    def unsubscribe_daily_digest(self) -> UnsubscribeFromDailyDigest:
+        return UnsubscribeFromDailyDigest(
+            tokens=create_unsubscribe_tokens(self.infra.settings),
+            professionals=self.professionals,
+            uow=self.uow,
+        )
+
+    @property
+    def send_daily_digest(self) -> SendDailyDigest:
+        return SendDailyDigest(
+            professionals=self.professionals,
+            accounts=self.accounts,
+            users=self.users,
+            leads=self.leads,
+            categories=self.categories,
+            clock=self.infra.clock,
+            uow=self.uow,
+            outbox=self.email_outbox,
+            templates=self.infra.email_templates,
+            tokens=create_unsubscribe_tokens(self.infra.settings),
+            web_url=self.infra.settings.public_web_url,
+            api_url=self.infra.settings.public_api_url,
         )
 
     @property

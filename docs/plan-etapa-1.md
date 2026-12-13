@@ -324,6 +324,13 @@ Pendiente:
 
 - Aviso a los profesionales de la zona al publicarse un lead (SMS, email o WhatsApp; el
   proveedor está sin decidir).
+- Hecho (2026-12-11): resumen diario por email a los profesionales (issue #81). Casilla
+  "Recibir el resumen diario de solicitudes nuevas" en "Mi perfil" (desactivada por defecto,
+  también para los existentes, D5), solo para quien puede comprar (alta aprobada, saldo > 0 y
+  sin deuda, D2), ventana fija de 12:00 a 12:00 hora de Madrid (D4), un resumen por día a
+  través de la cola de correos, enlace de baja sin sesión con token firmado y cabecera
+  `List-Unsubscribe` de baja en un clic. Ver el README. Pendiente: que el planificador
+  externo lo llame cada día a las 12:00 en la zona `Europe/Madrid`.
 - Correo al cliente con los profesionales que compraron: al llegar a 5 compras o a las
   24 h con los que haya.
 - Botón de WhatsApp tras la compra y "generar factura".

@@ -372,6 +372,13 @@ class EmailDeliveryUnavailableError(DomainError):
     status = 503
 
 
+class InvalidUnsubscribeTokenError(DomainError):
+    """El enlace de baja no es valido: esta incompleto, manipulado o no es de ese aviso."""
+
+    code = "INVALID_UNSUBSCRIBE_TOKEN"
+    status = 400
+
+
 class TooManyAuthEmailsError(DomainError):
     """Demasiados correos de cuenta pedidos. Prueba de nuevo mas tarde."""
 
@@ -467,6 +474,7 @@ __all__ = [
     "InvalidSalePriceError",
     "InvalidServiceError",
     "InvalidTaxIdError",
+    "InvalidUnsubscribeTokenError",
     "LastAdminError",
     "LeadAlreadyPurchasedError",
     "LeadCapReachedError",

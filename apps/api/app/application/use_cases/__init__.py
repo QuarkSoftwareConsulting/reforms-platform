@@ -41,6 +41,11 @@ from app.application.use_cases.auth_emails import (
 )
 from app.application.use_cases.create_lead import CreateLead
 from app.application.use_cases.credit_ledger import CreditLedgerService
+from app.application.use_cases.daily_digest import (
+    DigestReport,
+    SendDailyDigest,
+    UnsubscribeFromDailyDigest,
+)
 from app.application.use_cases.email_outbox import (
     DeliverPendingEmails,
     DeliveryReport,
@@ -116,6 +121,7 @@ __all__ = [
     "DeliverPasswordReset",
     "DeliverPendingEmails",
     "DeliveryReport",
+    "DigestReport",
     "EmailOutbox",
     "GetAdminMetrics",
     "GetCategoryForAdmin",
@@ -156,6 +162,7 @@ __all__ = [
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
     "RevokeAccessToken",
+    "SendDailyDigest",
     "SendEmailVerification",
     "SetLeadPrice",
     "SetSubscriptionPrice",
@@ -165,6 +172,7 @@ __all__ = [
     "SubmitForReview",
     "SubscriptionPricing",
     "SyncUserFromIdentity",
+    "UnsubscribeFromDailyDigest",
     "UpdateCategory",
     "UpdateService",
     "UploadPurpose",

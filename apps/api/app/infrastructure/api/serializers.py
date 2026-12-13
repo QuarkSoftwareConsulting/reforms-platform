@@ -373,6 +373,7 @@ def professional_out(
             rejection_reason=professional.rejection_reason,
             missing=professional.missing_for_review(),
         ),
+        daily_digest_enabled=professional.daily_digest_enabled,
     )
 
 

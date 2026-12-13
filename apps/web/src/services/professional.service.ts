@@ -24,6 +24,8 @@ export interface ProfilePayload {
   profile_photo_key: string | null;
   logo_key: string | null;
   work_photo_keys: string[];
+  /** Solo si el usuario cambio la casilla: omitido, el API conserva lo guardado. */
+  daily_digest_enabled?: boolean;
 }
 
 /** `media` va al bucket publico; `document`, al privado. */

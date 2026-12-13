@@ -204,6 +204,16 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             return False
         if filters.province and lead.location.province != filters.province:
             return False
+        if filters.open_only and lead.status is not LeadStatus.PUBLISHED:
+            return False
+        if filters.created_from is not None and lead.created_at < filters.created_from:
+            return False
+        if filters.exclude_purchased_by is not None and self._paid_by(
+            lead.id, filters.exclude_purchased_by
+        ):
+            return False
+        if filters.created_before is not None and lead.created_at >= filters.created_before:
+            return False
         if (
             lead.category_id in filters.restricted_category_ids
             and lead.service_ids
@@ -248,6 +258,15 @@ class InMemoryLeadRepository(LeadRepositoryPort):
     async def count(self, filters: LeadSearchFilters) -> int:
         await _round_trip()
         return sum(1 for lead in self.items.values() if self._matches(lead, filters))
+
+    def _paid_by(self, lead_id: UUID, professional_id: UUID) -> bool:
+        purchases = getattr(self.purchase_index, "items", {})
+        return any(
+            p.lead_id == lead_id
+            and p.professional_id == professional_id
+            and p.status is PurchaseStatus.PAID
+            for p in purchases.values()
+        )
 
     async def search_admin(self, filters: AdminLeadFilters) -> list[Lead]:
         await _round_trip()
@@ -650,6 +669,17 @@ class InMemoryProfessionalRepository(ProfessionalRepositoryPort):
         await _round_trip()
         self.items[professional.id] = professional
         return professional
+
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        await _round_trip()
+        return sorted(
+            (
+                p
+                for p in self.items.values()
+                if p.daily_digest_enabled and p.is_ready_to_browse and p.is_approved
+            ),
+            key=lambda p: (p.created_at, str(p.id)),
+        )
 
     async def list_admin(
         self,

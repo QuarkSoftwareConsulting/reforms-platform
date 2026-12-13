@@ -179,6 +179,7 @@ def professional_to_domain(row: ProfessionalRow) -> Professional:
         submitted_at=row.submitted_at,
         reviewed_at=row.reviewed_at,
         rejection_reason=row.rejection_reason,
+        daily_digest_enabled=row.daily_digest_enabled,
     )
 
 
@@ -203,6 +204,7 @@ def apply_professional(row: ProfessionalRow, professional: Professional) -> Prof
     row.submitted_at = professional.submitted_at
     row.reviewed_at = professional.reviewed_at
     row.rejection_reason = professional.rejection_reason
+    row.daily_digest_enabled = professional.daily_digest_enabled
     # Las colecciones hijas se reconcilian con el dominio reutilizando las filas que
     # ya existen: borrar e insertar otra fila con la misma clave primaria en el mismo
     # flush hace chocar la identidad en la sesion de SQLAlchemy.

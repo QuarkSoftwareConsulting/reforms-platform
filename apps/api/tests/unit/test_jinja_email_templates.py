@@ -76,3 +76,34 @@ def test_layout_has_preheader_alt_text_and_both_languages() -> None:
         html = TEMPLATES.render("test_delivery", locale, {"name": "Ana"}).html
         assert "display:none" in html
         assert 'alt="Voy a Reformar"' in html
+
+
+def test_daily_digest_escapes_lead_details_in_html_but_not_in_text() -> None:
+    lead = {
+        "title": "Arreglo d'armario",
+        "category": "Carpinteria",
+        "services": "Armarios & <b>vestidores</b>",
+        "place": "Madrid 28001",
+        "property_type": "flat",
+        "schedule": "asap",
+        "remaining_slots": 2,
+        "max_purchases": 3,
+        "price": "12,00 EUR",
+        "url": "https://voyareformar.example/es/proyectos/1",
+    }
+    context = {
+        "leads": [lead],
+        "total": 1,
+        "extra": 0,
+        "list_url": "https://voyareformar.example/es/proyectos",
+        "profile_url": "https://voyareformar.example/es/perfil",
+        "unsubscribe_url": "https://voyareformar.example/es/baja-resumen?token=t",
+    }
+    for locale in ("es", "en"):
+        email = TEMPLATES.render("daily_digest", locale, context)
+        assert "Armarios &amp; &lt;b&gt;vestidores&lt;/b&gt;" in email.html
+        assert "<b>vestidores</b>" not in email.html
+        assert "Armarios & <b>vestidores</b>" in email.text
+        assert "&amp;" not in email.text
+    text = TEMPLATES.render("daily_digest", "es", context).text
+    assert "Piso · Plazo: Lo antes posible\n  Quedan 2 de 3 plazas" in text

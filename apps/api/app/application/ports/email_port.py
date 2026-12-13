@@ -8,7 +8,8 @@ reintentos son cosa del adaptador y de la cuenta del proveedor.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from app.domain.value_objects import Email
 
@@ -20,6 +21,8 @@ class EmailMessage:
     text: str
     """Cuerpo en texto plano: obligatorio, es lo que lee quien bloquea el HTML."""
     html: str | None = None
+    headers: Mapping[str, str] = field(default_factory=dict)
+    """Cabeceras extra (p. ej. `List-Unsubscribe`). Las fija quien compone el mensaje."""
 
 
 class EmailPort(ABC):

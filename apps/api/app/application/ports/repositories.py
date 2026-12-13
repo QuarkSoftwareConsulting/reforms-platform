@@ -64,6 +64,15 @@ class LeadSearchFilters:
     En esos oficios solo ve las solicitudes de sus servicios o las que no indican
     ninguno; en el resto, todas. Sin servicios elegidos no se restringe nada.
     """
+    created_from: datetime | None = None
+    """Solo solicitudes publicadas desde este instante (incluido)."""
+    created_before: datetime | None = None
+    """Solo solicitudes publicadas antes de este instante (excluido)."""
+    open_only: bool = False
+    """Excluye las agotadas: sin plaza no hay nada que ofrecer (resumen diario)."""
+    exclude_purchased_by: UUID | None = None
+    """Excluye las que este profesional ya compro y pago (resumen diario). Una reserva
+    sin pagar no cuenta: la solicitud sigue saliendo."""
     limit: int = 20
     offset: int = 0
 
@@ -379,6 +388,15 @@ class ProfessionalRepositoryPort(ABC):
 
     @abstractmethod
     async def update(self, professional: Professional) -> Professional: ...
+
+    @abstractmethod
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        """Quienes tienen activado el resumen diario, con el alta aprobada y algun oficio.
+
+        Solo el alta aprobada puede comprar (F02), y sin oficios no hay nada que ofrecer.
+        El saldo y la deuda los comprueba el caso de uso con la cuenta. Orden estable (por
+        fecha de alta) para repartir el envio.
+        """
 
     @abstractmethod
     async def list_admin(
