@@ -1,0 +1,2 @@
+# Copia a backend.hcl, o deja que lo genere scripts/bootstrap-state.sh.
+bucket = "quark-reformahub-dev-tfstate"

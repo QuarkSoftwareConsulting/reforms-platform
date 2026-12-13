@@ -1,0 +1,38 @@
+# Copia a terraform.tfvars (no se versiona) y ajusta. Lo que no aparezca toma el valor
+# por defecto de modules/reformahub/variables.tf. Aqui NO van secretos: esos se suben
+# con scripts/set-secrets.sh.
+
+project_id = "quark-reformahub-dev"
+region     = "us-east1"
+
+# Primer apply en un proyecto nuevo: false. Tras subir los secretos, true (o borrar).
+deploy_api = true
+
+github_branch = "develop"
+
+# Base de datos
+db_tier              = "db-f1-micro"
+db_availability_type = "ZONAL"
+db_backups_enabled   = false
+db_authorized_networks = {
+  # "oficina" = "203.0.113.10/32"
+}
+
+# Cloud Run: siempre 1 encendida, hasta 2
+api_min_instances = 1
+api_max_instances = 2
+
+# Aplicacion
+environment              = "development"
+public_web_url           = "https://reforms-platform-web.vercel.app"
+cors_origins             = ["https://reforms-platform-web.vercel.app", "http://localhost:3010"]
+default_lead_price_cents = 1800
+
+phone_verification_backend = "twilio"
+twilio_verify_service_sid  = "VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+email_backend      = "sendgrid"
+email_from_address = "noreply@example.com"
+
+# Jobs internos (entrega de correos y liberacion de reservas)
+cron_schedule = "*/10 * * * *"
