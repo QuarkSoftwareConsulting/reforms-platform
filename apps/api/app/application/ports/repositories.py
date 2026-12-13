@@ -22,6 +22,7 @@ from app.domain.models import (
     LeadSource,
     LeadStatus,
     OutboundEmail,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -135,6 +136,10 @@ class AdminUserFilters:
     role: UserRole | None = None
     verification_status: VerificationStatus | None = None
     """Solo usuarios con perfil profesional en ese estado del alta."""
+    created_from: datetime | None = None
+    """Alta en la plataforma desde este instante, incluido."""
+    created_to: datetime | None = None
+    """Alta en la plataforma antes de este instante, excluido."""
     limit: int = 20
     offset: int = 0
 
@@ -277,6 +282,30 @@ class PurchaseRepositoryPort(ABC):
 
     @abstractmethod
     async def count_admin(self, filters: AdminPurchaseFilters) -> int: ...
+
+
+class AccessTokenRepositoryPort(ABC):
+    """Tokens personales de acceso. Solo guarda el hash del secreto."""
+
+    @abstractmethod
+    async def add(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def update(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def get_by_hash(self, token_hash: str) -> PersonalAccessToken | None: ...
+
+    @abstractmethod
+    async def get_for_user(self, token_id: UUID, user_id: UUID) -> PersonalAccessToken | None:
+        """`None` tambien si el token es de otro usuario: no se revela que existe."""
+
+    @abstractmethod
+    async def list_for_user(self, user_id: UUID) -> list[PersonalAccessToken]:
+        """Lo mas reciente primero, revocados y caducados incluidos."""
+
+    @abstractmethod
+    async def count_active(self, user_id: UUID, *, now: datetime) -> int: ...
 
 
 class UserRepositoryPort(ABC):

@@ -20,8 +20,10 @@ from app.application.use_cases import (
     ApplySubscriptionEvent,
     ApproveProfessional,
     AuthEmailLimits,
+    AuthenticateAccessToken,
     ChangeLeadAvailability,
     ChangeUserRole,
+    CountAdminUsers,
     CreateCategory,
     CreateLead,
     CreateService,
@@ -42,6 +44,9 @@ from app.application.use_cases import (
     GetProfessionalProfile,
     GetVerificationDossier,
     HandlePaymentEvent,
+    IsFeatureEnabled,
+    IssueAccessToken,
+    ListAccessTokens,
     ListAdminLeads,
     ListAdminProfessionals,
     ListAdminPurchases,
@@ -63,6 +68,7 @@ from app.application.use_cases import (
     RequestPasswordReset,
     RequestPhotoUpload,
     RequestProfessionalUpload,
+    RevokeAccessToken,
     SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
@@ -103,6 +109,7 @@ from tests.fakes import (
     FakePhoneVerifier,
     FakeStorage,
     FakeTokenVerifier,
+    InMemoryAccessTokenRepository,
     InMemoryCategoryRepository,
     InMemoryCreditLedgerRepository,
     InMemoryFeatureFlagRepository,
@@ -120,6 +127,7 @@ from tests.fakes import (
     InMemoryUnitOfWork,
     InMemoryUserRepository,
     SequentialIdGenerator,
+    SequentialSecrets,
 )
 
 WEB_URL = "https://reformahub.test"
@@ -170,6 +178,10 @@ class World:
         default_factory=InMemoryOutboundEmailRepository
     )
     invoices: InMemoryInvoiceRepository = field(default_factory=InMemoryInvoiceRepository)
+    access_tokens: InMemoryAccessTokenRepository = field(
+        default_factory=InMemoryAccessTokenRepository
+    )
+    secrets: SequentialSecrets = field(default_factory=SequentialSecrets)
     private_storage: FakeStorage = field(
         default_factory=lambda: FakeStorage(base_url="https://private.test/reforma-hub")
     )
@@ -232,6 +244,11 @@ class World:
     change_user_role: ChangeUserRole = field(init=False)
     list_role_events: ListUserRoleEvents = field(init=False)
     list_admin_users: ListAdminUsers = field(init=False)
+    count_admin_users: CountAdminUsers = field(init=False)
+    issue_access_token: IssueAccessToken = field(init=False)
+    list_access_tokens: ListAccessTokens = field(init=False)
+    revoke_access_token: RevokeAccessToken = field(init=False)
+    authenticate_access_token: AuthenticateAccessToken = field(init=False)
     list_admin_purchases: ListAdminPurchases = field(init=False)
     metrics_timeseries: GetMetricsTimeseries = field(init=False)
 
@@ -515,6 +532,23 @@ class World:
             professionals=self.professionals,
             accounts=self.accounts,
             clock=self.clock,
+        )
+        self.count_admin_users = CountAdminUsers(users=self.users)
+        self.issue_access_token = IssueAccessToken(
+            tokens=self.access_tokens,
+            users=self.users,
+            secrets=self.secrets,
+            clock=self.clock,
+            ids=self.ids,
+            uow=self.uow,
+            feature=IsFeatureEnabled(flags=self.feature_flags, environment=FlagEnvironment.DEV),
+        )
+        self.list_access_tokens = ListAccessTokens(tokens=self.access_tokens)
+        self.revoke_access_token = RevokeAccessToken(
+            tokens=self.access_tokens, clock=self.clock, uow=self.uow
+        )
+        self.authenticate_access_token = AuthenticateAccessToken(
+            tokens=self.access_tokens, users=self.users, clock=self.clock, uow=self.uow
         )
         self.list_admin_purchases = ListAdminPurchases(
             purchases=self.purchases,

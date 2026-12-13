@@ -1,3 +1,6 @@
+from app.infrastructure.adapters.db.repositories.access_token_repository import (
+    SqlAlchemyAccessTokenRepository,
+)
 from app.infrastructure.adapters.db.repositories.billing_repository import (
     SqlAlchemyCreditLedgerRepository,
     SqlAlchemyInvoiceRepository,
@@ -29,6 +32,7 @@ from app.infrastructure.adapters.db.repositories.user_repository import (
 )
 
 __all__ = [
+    "SqlAlchemyAccessTokenRepository",
     "SqlAlchemyCategoryRepository",
     "SqlAlchemyCreditLedgerRepository",
     "SqlAlchemyFeatureFlagRepository",

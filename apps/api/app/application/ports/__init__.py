@@ -17,6 +17,7 @@ from app.application.ports.payment_port import (
 from app.application.ports.phone_verification_port import PhoneVerificationPort
 from app.application.ports.rate_limiter_port import RateLimiterPort
 from app.application.ports.repositories import (
+    AccessTokenRepositoryPort,
     AdminLeadFilters,
     AdminPurchaseFilters,
     AdminUserFilters,
@@ -42,11 +43,13 @@ from app.application.ports.repositories import (
     SubscriptionPriceRepositoryPort,
     UserRepositoryPort,
 )
+from app.application.ports.secret_generator_port import SecretGeneratorPort
 from app.application.ports.storage_port import PresignedUpload, StoragePort
 from app.application.ports.token_verifier_port import AuthenticatedIdentity, TokenVerifierPort
 from app.application.ports.unit_of_work import UnitOfWork
 
 __all__ = [
+    "AccessTokenRepositoryPort",
     "AdminLeadFilters",
     "AdminPurchaseFilters",
     "AdminUserFilters",
@@ -89,6 +92,7 @@ __all__ = [
     "PurchaseReviewRepositoryPort",
     "RateLimiterPort",
     "RenderedEmail",
+    "SecretGeneratorPort",
     "StoragePort",
     "SubscriptionCheckoutRequest",
     "SubscriptionPriceRepositoryPort",

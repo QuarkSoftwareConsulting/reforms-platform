@@ -470,3 +470,25 @@ export interface MetricsTimeseries {
   timezone: string;
   points: DailyMetrics[];
 }
+
+/** Token personal de un admin para conectar un asistente IA al servidor MCP. */
+export interface AccessToken {
+  id: string;
+  name: string;
+  /** Primeros caracteres del secreto ("rh_pat_ab12"): para reconocerlo, no para usarlo. */
+  prefix: string;
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface AccessTokenList {
+  items: AccessToken[];
+}
+
+/** Respuesta de crear un token: el secreto solo viaja aqui, una vez. */
+export interface CreatedAccessToken {
+  token: AccessToken;
+  secret: string;
+}

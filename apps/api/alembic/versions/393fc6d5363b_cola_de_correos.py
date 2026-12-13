@@ -1,7 +1,7 @@
 """cola de correos
 
 Revision ID: 393fc6d5363b
-Revises: 7704c1b84c3a
+Revises: e395047c7819
 Create Date: 2026-12-13 10:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "393fc6d5363b"
-down_revision: str | None = "7704c1b84c3a"
+down_revision: str | None = "e395047c7819"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

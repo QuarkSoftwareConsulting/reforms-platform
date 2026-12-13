@@ -135,3 +135,6 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
 }
 
 export const apiBaseUrl = `${API_URL}${API_PREFIX}`;
+
+/** Servidor MCP para asistentes IA: cuelga de la raiz del API, fuera de `/api/v1`. */
+export const mcpUrl = `${API_URL}/mcp`;
