@@ -18,6 +18,7 @@ from app.application.ports import (
 )
 from app.domain.exceptions import (
     CategoryNotFoundError,
+    ClientEmailRequiredError,
     ConsentDateInFutureError,
     ConsentRequiredError,
     PhoneNotVerifiedError,
@@ -61,6 +62,13 @@ class CreateLead:
     """`None` = verificacion por SMS desactivada (no hay proveedor configurado)."""
 
     async def execute(self, data: CreateLeadInput, *, source: LeadSource) -> Lead:
+        # El cliente publica como invitado y el email es como se le avisa de las compras:
+        # obligatorio en el formulario publico. Los leads del admin (campanas externas) y
+        # los anteriores a este cambio siguen pudiendo no tenerlo. Va el primero: un email
+        # que falta no debe gastar un SMS ni una consulta.
+        if source is LeadSource.ORGANIC and not (data.client_email and data.client_email.strip()):
+            raise ClientEmailRequiredError()
+
         category = await self.categories.get(data.category_id)
         if category is None or not category.active:
             raise CategoryNotFoundError()

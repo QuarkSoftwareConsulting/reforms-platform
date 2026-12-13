@@ -869,6 +869,28 @@ class TestLeadCapOverHttp:
         assert closed["purchases_count"] == 5
 
 
+class TestClientEmailOverHttp:
+    async def test_missing_email_has_its_own_code(
+        self, api: AsyncClient, carpentry_category: Category
+    ) -> None:
+        payload = {**LEAD_PAYLOAD, "category_id": str(carpentry_category.id)}
+        for body in (
+            {**payload, "client_email": None},
+            {k: v for k, v in payload.items() if k != "client_email"},
+        ):
+            response = await api.post("/leads", json=body)
+            assert response.status_code == 422
+            assert response.json()["code"] == "CLIENT_EMAIL_REQUIRED"
+
+    async def test_malformed_email_keeps_its_code(
+        self, api: AsyncClient, carpentry_category: Category
+    ) -> None:
+        payload = {**LEAD_PAYLOAD, "category_id": str(carpentry_category.id)}
+        response = await api.post("/leads", json={**payload, "client_email": "no-es-un-email"})
+        assert response.status_code == 422
+        assert response.json()["code"] == "INVALID_EMAIL"
+
+
 class TestPhoneVerificationOverHttp:
     async def test_without_a_provider_no_code_is_required(
         self, api: AsyncClient, carpentry_category: Category
