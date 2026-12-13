@@ -13,7 +13,11 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.infrastructure.api.dependencies import ContainerDep, InfraDep
-from app.infrastructure.api.schemas.purchases import DailyDigestReportOut, ReleasedReservationsOut
+from app.infrastructure.api.schemas.purchases import (
+    DailyDigestReportOut,
+    DeliveredEmailsOut,
+    ReleasedReservationsOut,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -68,3 +72,17 @@ async def send_daily_digest(container: ContainerDep) -> DailyDigestReportOut:
     )
     # Solo contadores: ni destinatarios ni solicitudes salen por aqui.
     return DailyDigestReportOut(sent=report.sent, skipped=report.skipped, failed=report.failed)
+
+
+@router.post("/send-notifications", response_model=DeliveredEmailsOut)
+async def send_notifications(container: ContainerDep) -> DeliveredEmailsOut:
+    """Mismo caso de uso que `python -m app.jobs.send_notifications`."""
+    report = await container.deliver_pending_emails.execute()
+    logger.info(
+        "correos_procesados",
+        sent=report.sent,
+        retrying=report.retrying,
+        failed=report.failed,
+        origin="http",
+    )
+    return DeliveredEmailsOut(sent=report.sent, retrying=report.retrying, failed=report.failed)

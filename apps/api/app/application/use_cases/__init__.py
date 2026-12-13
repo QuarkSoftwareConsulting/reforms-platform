@@ -1,3 +1,9 @@
+from app.application.use_cases.access_tokens import (
+    AuthenticateAccessToken,
+    IssueAccessToken,
+    ListAccessTokens,
+    RevokeAccessToken,
+)
 from app.application.use_cases.admin_catalog import (
     CreateCategory,
     CreateService,
@@ -40,7 +46,12 @@ from app.application.use_cases.daily_digest import (
     SendDailyDigest,
     UnsubscribeFromDailyDigest,
 )
-from app.application.use_cases.feature_flags import ListFeatureFlags
+from app.application.use_cases.email_outbox import (
+    DeliverPendingEmails,
+    DeliveryReport,
+    EmailOutbox,
+)
+from app.application.use_cases.feature_flags import IsFeatureEnabled, ListFeatureFlags
 from app.application.use_cases.get_lead_detail import GetLeadDetail
 from app.application.use_cases.get_lowest_lead_price import GetLowestLeadPrice
 from app.application.use_cases.handle_payment_event import (
@@ -85,6 +96,7 @@ from app.application.use_cases.sync_professional_profile import (
 )
 from app.application.use_cases.user_roles import (
     ChangeUserRole,
+    CountAdminUsers,
     ListAdminUsers,
     ListUserRoleEvents,
 )
@@ -96,8 +108,10 @@ __all__ = [
     "ApplySubscriptionEvent",
     "ApproveProfessional",
     "AuthEmailLimits",
+    "AuthenticateAccessToken",
     "ChangeLeadAvailability",
     "ChangeUserRole",
+    "CountAdminUsers",
     "CreateCategory",
     "CreateLead",
     "CreateService",
@@ -105,7 +119,10 @@ __all__ = [
     "DeleteCategory",
     "DeleteService",
     "DeliverPasswordReset",
+    "DeliverPendingEmails",
+    "DeliveryReport",
     "DigestReport",
+    "EmailOutbox",
     "GetAdminMetrics",
     "GetCategoryForAdmin",
     "GetLandingServiceImage",
@@ -117,6 +134,9 @@ __all__ = [
     "GetProfessionalProfile",
     "GetVerificationDossier",
     "HandlePaymentEvent",
+    "IsFeatureEnabled",
+    "IssueAccessToken",
+    "ListAccessTokens",
     "ListAdminLeads",
     "ListAdminProfessionals",
     "ListAdminPurchases",
@@ -141,6 +161,7 @@ __all__ = [
     "RequestPasswordReset",
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
+    "RevokeAccessToken",
     "SendDailyDigest",
     "SendEmailVerification",
     "SetLeadPrice",

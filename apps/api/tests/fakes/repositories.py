@@ -15,6 +15,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.application.ports import (
+    AccessTokenRepositoryPort,
     AdminLeadFilters,
     AdminPurchaseFilters,
     AdminUserFilters,
@@ -28,6 +29,7 @@ from app.application.ports import (
     LeadSearchFilters,
     LeadSearchRow,
     OpenLeadPrice,
+    OutboundEmailRepositoryPort,
     PaidPurchaseMetrics,
     PostalCodeInfo,
     PostalCodeRepositoryPort,
@@ -52,6 +54,9 @@ from app.domain.models import (
     Invoice,
     Lead,
     LeadStatus,
+    OutboundEmail,
+    OutboundEmailStatus,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -556,6 +561,10 @@ class InMemoryUserRepository(UserRepositoryPort):
                 profile is None or profile.verification_status is not filters.verification_status
             ):
                 return False
+            if filters.created_from is not None and user.created_at < filters.created_from:
+                return False
+            if filters.created_to is not None and user.created_at >= filters.created_to:
+                return False
             if query is None:
                 return True
             haystack = [user.email.value, user.display_name or ""]
@@ -1051,3 +1060,106 @@ class InMemoryRateLimiter(RateLimiterPort):
         count = self.hits.get((key, start), 0) + 1
         self.hits[(key, start)] = count
         return count <= limit
+
+
+class InMemoryOutboundEmailRepository(OutboundEmailRepositoryPort):
+    """Cola de correos. `claim_next_due` imita `FOR UPDATE SKIP LOCKED`.
+
+    Cada ejecucion del job es una sesion distinta de Postgres con su transaccion:
+    `bound_to(uow)` da otra vista de la misma cola ligada a otra unidad de trabajo, y
+    los bloqueos de una se sueltan al cerrar la suya, no la de la otra. Las lecturas
+    devuelven copias y solo `update` escribe, como dos sesiones reales.
+    """
+
+    def __init__(
+        self,
+        *,
+        uow: InMemoryUnitOfWork | None = None,
+        _items: dict[UUID, OutboundEmail] | None = None,
+        _locks: dict[UUID, asyncio.Lock] | None = None,
+    ) -> None:
+        self.items: dict[UUID, OutboundEmail] = {} if _items is None else _items
+        self._locks: dict[UUID, asyncio.Lock] = {} if _locks is None else _locks
+        self.uow = uow
+        self.locking_enabled = True
+        """Solo para comprobar que el test de carrera falla sin el bloqueo."""
+
+    def bound_to(self, uow: InMemoryUnitOfWork) -> InMemoryOutboundEmailRepository:
+        view = InMemoryOutboundEmailRepository(uow=uow, _items=self.items, _locks=self._locks)
+        view.locking_enabled = self.locking_enabled
+        return view
+
+    async def enqueue(self, email: OutboundEmail) -> bool:
+        await _round_trip()
+        if any(
+            (e.kind, e.business_key) == (email.kind, email.business_key)
+            for e in self.items.values()
+        ):
+            return False
+        self.items[email.id] = copy.deepcopy(email)
+        return True
+
+    async def claim_next_due(self, *, now: datetime) -> OutboundEmail | None:
+        await _round_trip()
+        due = sorted(
+            (e for e in self.items.values() if e.is_due(now)),
+            key=lambda e: (e.next_attempt_at or now, e.created_at),
+        )
+        for email in due:
+            if not self.locking_enabled:
+                return copy.deepcopy(email)
+            lock = self._locks.setdefault(email.id, asyncio.Lock())
+            if lock.locked():
+                continue  # SKIP LOCKED: otra ejecucion lo esta enviando
+            await lock.acquire()
+            if self.uow is not None:
+                self.uow.register_release(lock.release)
+            else:
+                lock.release()
+            return copy.deepcopy(email)
+        return None
+
+    async def update(self, email: OutboundEmail) -> OutboundEmail:
+        await _round_trip()
+        self.items[email.id] = copy.deepcopy(email)
+        return email
+
+    def by_status(self, status: OutboundEmailStatus) -> list[OutboundEmail]:
+        return [e for e in self.items.values() if e.status is status]
+
+
+class InMemoryAccessTokenRepository(AccessTokenRepositoryPort):
+    def __init__(self) -> None:
+        self.items: dict[UUID, PersonalAccessToken] = {}
+
+    async def add(self, token: PersonalAccessToken) -> PersonalAccessToken:
+        await _round_trip()
+        self.items[token.id] = copy.copy(token)
+        return token
+
+    async def update(self, token: PersonalAccessToken) -> PersonalAccessToken:
+        await _round_trip()
+        self.items[token.id] = copy.copy(token)
+        return token
+
+    async def get_by_hash(self, token_hash: str) -> PersonalAccessToken | None:
+        await _round_trip()
+        found = next((t for t in self.items.values() if t.token_hash == token_hash), None)
+        return copy.copy(found) if found is not None else None
+
+    async def get_for_user(self, token_id: UUID, user_id: UUID) -> PersonalAccessToken | None:
+        await _round_trip()
+        found = self.items.get(token_id)
+        return copy.copy(found) if found is not None and found.user_id == user_id else None
+
+    async def list_for_user(self, user_id: UUID) -> list[PersonalAccessToken]:
+        await _round_trip()
+        return sorted(
+            (copy.copy(t) for t in self.items.values() if t.user_id == user_id),
+            key=lambda t: t.created_at,
+            reverse=True,
+        )
+
+    async def count_active(self, user_id: UUID, *, now: datetime) -> int:
+        await _round_trip()
+        return sum(1 for t in self.items.values() if t.user_id == user_id and t.is_active(now))

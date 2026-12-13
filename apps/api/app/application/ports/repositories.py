@@ -21,6 +21,8 @@ from app.domain.models import (
     Lead,
     LeadSource,
     LeadStatus,
+    OutboundEmail,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -140,6 +142,10 @@ class AdminUserFilters:
     role: UserRole | None = None
     verification_status: VerificationStatus | None = None
     """Solo usuarios con perfil profesional en ese estado del alta."""
+    created_from: datetime | None = None
+    """Alta en la plataforma desde este instante, incluido."""
+    created_to: datetime | None = None
+    """Alta en la plataforma antes de este instante, excluido."""
     limit: int = 20
     offset: int = 0
 
@@ -282,6 +288,30 @@ class PurchaseRepositoryPort(ABC):
 
     @abstractmethod
     async def count_admin(self, filters: AdminPurchaseFilters) -> int: ...
+
+
+class AccessTokenRepositoryPort(ABC):
+    """Tokens personales de acceso. Solo guarda el hash del secreto."""
+
+    @abstractmethod
+    async def add(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def update(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def get_by_hash(self, token_hash: str) -> PersonalAccessToken | None: ...
+
+    @abstractmethod
+    async def get_for_user(self, token_id: UUID, user_id: UUID) -> PersonalAccessToken | None:
+        """`None` tambien si el token es de otro usuario: no se revela que existe."""
+
+    @abstractmethod
+    async def list_for_user(self, user_id: UUID) -> list[PersonalAccessToken]:
+        """Lo mas reciente primero, revocados y caducados incluidos."""
+
+    @abstractmethod
+    async def count_active(self, user_id: UUID, *, now: datetime) -> int: ...
 
 
 class UserRepositoryPort(ABC):
@@ -576,3 +606,26 @@ class SubscriptionPriceRepositoryPort(ABC):
     @abstractmethod
     async def current(self) -> SubscriptionPrice | None:
         """La mas reciente, o None si el admin aun no la ha fijado."""
+
+
+class OutboundEmailRepositoryPort(ABC):
+    """Cola de correos pendientes de entrega (outbox)."""
+
+    @abstractmethod
+    async def enqueue(self, email: OutboundEmail) -> bool:
+        """Guarda el correo y devuelve True si es nuevo.
+
+        False si ya habia uno con el mismo `(kind, business_key)`: no se toca el que
+        existe, este o no enviado. Es lo que impide avisar dos veces del mismo hecho.
+        """
+
+    @abstractmethod
+    async def claim_next_due(self, *, now: datetime) -> OutboundEmail | None:
+        """Bloquea el pendiente mas antiguo cuyo intento ya toca, saltando los bloqueados.
+
+        El bloqueo dura hasta el final de la transaccion: otra ejecucion del job no ve
+        este correo mientras se envia, y no espera por el, coge el siguiente.
+        """
+
+    @abstractmethod
+    async def update(self, email: OutboundEmail) -> OutboundEmail: ...

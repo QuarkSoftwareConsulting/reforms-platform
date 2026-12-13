@@ -276,6 +276,7 @@ uv run pytest -m "not integration"          # solo unitarios, sin Docker
 uv run alembic revision --autogenerate -m "..."
 uv run alembic check                        # ¿el esquema y los modelos divergen?
 uv run python -m app.jobs.release_reservations  # libera reservas caducadas (cron)
+uv run python -m app.jobs.send_notifications    # entrega la cola de correos (cron)
 ```
 
 Los tests de integración y de API usan la base `db-test` (`:5434`, datos en tmpfs). Si no
@@ -319,6 +320,23 @@ Cada correo lleva el enlace de baja (`/{locale}/baja-resumen?token=…`, sin ses
 cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/daily-digest/unsubscribe`).
 En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin
 ellas el API no arranca.
+
+**Programar la entrega de correos.** Los avisos (resumen diario, correo al cliente…) no se
+envían en la petición que los provoca: se guardan en la tabla `outbound_emails` dentro de
+la misma transacción y un job los entrega. Un fallo del proveedor no rompe la publicación
+ni el pago, y la clave única `(kind, business_key)` impide que el mismo aviso salga dos
+veces. Igual que la liberación de reservas, lo programa un servicio externo, **cada 5
+minutos**:
+
+- `POST /api/v1/internal/jobs/send-notifications` con la cabecera `X-Cron-Token` (mismo
+  `CRON_TOKEN` y mismas respuestas `401`/`404`).
+- `200 {"sent": N, "retrying": N, "failed": N}`: solo contadores, ni ids ni direcciones.
+- Cada llamada procesa hasta 50 correos. Un fallo se reintenta a los 5, 10, 20 y 40 min;
+  al quinto intento fallido el correo queda como `failed` y no se vuelve a intentar.
+- Cada correo se bloquea con `FOR UPDATE SKIP LOCKED` mientras se envía: dos ejecuciones
+  a la vez no mandan el mismo. Con `EMAIL_BACKEND=disabled` la cola espera sin enviar.
+
+Alternativa sin HTTP: `cd apps/api && uv run python -m app.jobs.send_notifications`.
 
 Una reserva propia vencida también se cierra al reintentar la compra del mismo lead. Si
 esa compra falla después (cupo lleno, cuenta inactiva, deuda), el cierre se revierte con

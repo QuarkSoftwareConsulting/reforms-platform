@@ -88,14 +88,16 @@ async def test_network_failure_becomes_a_domain_error() -> None:
         await sender(down).send(MESSAGE)
 
 
-async def test_console_sender_never_logs_recipient_or_body(
+async def test_console_sender_never_logs_recipient_subject_or_body(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING):
         await ConsoleEmailSender().send(MESSAGE)
     assert MESSAGE.to.value not in caplog.text
     assert MESSAGE.text not in caplog.text
-    assert MESSAGE.to.masked in caplog.text
+    assert MESSAGE.to.masked not in caplog.text
+    assert MESSAGE.subject not in caplog.text
+    assert "email_dev" in caplog.text
 
 
 def test_factory_picks_the_backend() -> None:

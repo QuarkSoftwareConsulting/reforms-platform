@@ -4,16 +4,23 @@ from __future__ import annotations
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from app.application.ports import EmailMessage
+from app.application.use_cases import EmailOutbox
 from app.config import Settings
 from app.domain.models import Category
+from app.domain.value_objects import Email
+from app.infrastructure.adapters.clock import Uuid4Generator
+from app.infrastructure.adapters.db.repositories import SqlAlchemyOutboundEmailRepository
 from tests.api.test_lead_lifecycle import create_profile, publish_lead
-from tests.fakes import FakeClock
+from tests.fakes import FakeClock, FakeEmailSender
 
 pytestmark = pytest.mark.integration
 
 URL = "/internal/jobs/release-reservations"
 TOKEN = "t0ken-de-prueba-" + "x" * 32
+RECIPIENT = "pro@example.com"
 
 
 class TestAuthentication:
@@ -54,3 +61,56 @@ class TestRelease:
         response = await api.post(URL, headers=headers)
         assert response.status_code == 200
         assert response.json() == {"released": 1}
+
+
+SEND_URL = "/internal/jobs/send-notifications"
+
+
+class TestSendNotifications:
+    """Endpoint que vacia la cola de correos (issue #78)."""
+
+    @staticmethod
+    async def enqueue(engine: AsyncEngine, clock: FakeClock, key: str) -> None:
+        factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+        async with factory() as session:
+            outbox = EmailOutbox(
+                emails=SqlAlchemyOutboundEmailRepository(session),
+                clock=clock,
+                ids=Uuid4Generator(),
+            )
+            await outbox.enqueue(
+                kind="daily_digest",
+                business_key=key,
+                message=EmailMessage(to=Email(RECIPIENT), subject="Tus solicitudes", text="Hola"),
+            )
+            await session.commit()
+
+    async def test_requires_the_cron_token(self, api: AsyncClient, api_settings: Settings) -> None:
+        api_settings.cron_token = TOKEN
+        assert (await api.post(SEND_URL)).status_code == 401
+        assert (await api.post(SEND_URL, headers={"X-Cron-Token": "otro"})).status_code == 401
+
+    async def test_sends_pending_emails_once_and_returns_only_counters(
+        self,
+        api: AsyncClient,
+        api_engine: AsyncEngine,
+        api_settings: Settings,
+        fake_clock: FakeClock,
+        fake_email_sender: FakeEmailSender,
+    ) -> None:
+        api_settings.cron_token = TOKEN
+        headers = {"X-Cron-Token": TOKEN}
+        await self.enqueue(api_engine, fake_clock, "pro-1:2026-03-01")
+        await self.enqueue(api_engine, fake_clock, "pro-2:2026-03-01")
+        fake_email_sender.fail_next = True
+
+        response = await api.post(SEND_URL, headers=headers)
+        assert response.status_code == 200
+        assert response.json() == {"sent": 1, "retrying": 1, "failed": 0}
+        assert RECIPIENT not in response.text
+
+        # El fallido espera su turno; pasado, sale. El enviado no se repite.
+        assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 0
+        fake_clock.advance(minutes=5)
+        assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 1
+        assert len(fake_email_sender.sent) == 2

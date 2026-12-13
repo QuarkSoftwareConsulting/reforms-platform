@@ -1,7 +1,7 @@
 """resumen diario de solicitudes
 
 Revision ID: a3d91c5e7f20
-Revises: 7704c1b84c3a
+Revises: 393fc6d5363b
 Create Date: 2026-12-11 10:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a3d91c5e7f20"
-down_revision: str | None = "7704c1b84c3a"
+down_revision: str | None = "393fc6d5363b"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

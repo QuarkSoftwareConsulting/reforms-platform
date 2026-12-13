@@ -775,7 +775,8 @@
       "purchases": "Purchases",
       "pricing": "Pricing",
       "pending": "{count, plural, one {pending sign-up} other {pending sign-ups}}",
-      "catalog": "Catalog"
+      "catalog": "Catalog",
+      "assistants": "AI assistants"
     },
     "catalog": {
       "intro": "Create, rename, reorder or deactivate categories and services. Anything already used by requests or professionals can only be deactivated; deleting is for items created by mistake. Changes can take up to 5 minutes to show on the public site.",
@@ -824,6 +825,51 @@
       "landingNameEs": "Short name on the landing page (Spanish)",
       "landingNameEn": "Short name on the landing page (English)",
       "landingNameHint": "Optional, up to {max} characters. If left empty, the card uses the service name."
+    },
+    "accessTokens": {
+      "intro": "Create a personal token to connect an AI assistant (Claude Code, Cursor, Claude Desktop or Gemini CLI) to the platform and query it from the chat.",
+      "privacyNote": "Data the assistant reads is sent to its AI provider. The token acts with your own admin permissions: do not share it and revoke it if it leaks.",
+      "createTitle": "New token",
+      "nameLabel": "Name",
+      "nameHint": "So you can recognise it, e.g. “Claude Code laptop”.",
+      "nameRequired": "Give the token a name.",
+      "nameTooLong": "At most {max} characters.",
+      "expiryLabel": "Expires in",
+      "expiryOption": "{days} days",
+      "create": "Create token",
+      "secretTitle": "Token “{name}” created",
+      "secretWarning": "Copy it now: it will not be shown again. If you lose it, revoke it and create another.",
+      "secretLabel": "Token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyLabel": "Copy {label}",
+      "dismiss": "I have saved it",
+      "howToTitle": "How to connect",
+      "howToUrl": "MCP server URL",
+      "howToCommand": "Example with Claude Code",
+      "howToOther": "In Cursor, Claude Desktop or Gemini CLI, add an HTTP MCP server with that URL and the header “Authorization: Bearer '<token>'”.",
+      "listTitle": "Your tokens",
+      "empty": "You have not created any token yet.",
+      "columns": {
+        "name": "Name",
+        "prefix": "Prefix",
+        "created": "Created",
+        "expires": "Expires",
+        "lastUsed": "Last used",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "never": "Never",
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke the token “{name}”",
+      "confirmTitle": "Revoke “{name}”?",
+      "confirmBody": "The assistant using it will lose access on its next request. This cannot be undone.",
+      "confirm": "Revoke token"
     }
   },
   "errors": {
@@ -916,7 +962,9 @@
       "name_es": "Name in Spanish",
       "name_en": "Name in English",
       "suggested_price_cents": "Suggested price",
-      "sort_order": "Order"
+      "sort_order": "Order",
+      "name": "Name",
+      "expires_in_days": "Expiry"
     },
     "fieldError": {
       "intro": "Check the form: {details}.",
@@ -937,7 +985,10 @@
     "SERVICE_NOT_FOUND": "That service no longer exists. Reload the page.",
     "SUBSCRIPTION_NOT_AVAILABLE": "The monthly plan is not available yet. Please try again later.",
     "FEATURED_SERVICE_NEEDS_IMAGE": "A service featured on the landing page needs its photo. Upload it before saving.",
-    "INVALID_UNSUBSCRIBE_TOKEN": "The unsubscribe link is not valid. Turn the summary off from My profile."
+    "INVALID_UNSUBSCRIBE_TOKEN": "The unsubscribe link is not valid. Turn the summary off from My profile.",
+    "ACCESS_TOKEN_NOT_FOUND": "That token does not exist or is not yours.",
+    "ACCESS_TOKEN_LIMIT": "You have reached the maximum of {max} active tokens: revoke one before creating another.",
+    "FEATURE_DISABLED": "This feature is not available."
   },
   "validation": {
     "categoryRequired": "Pick a trade.",

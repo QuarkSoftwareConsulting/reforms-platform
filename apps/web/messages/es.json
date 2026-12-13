@@ -775,7 +775,8 @@
       "purchases": "Compras",
       "pricing": "Precios",
       "pending": "{count, plural, one {alta pendiente} other {altas pendientes}}",
-      "catalog": "Catálogo"
+      "catalog": "Catálogo",
+      "assistants": "Asistentes IA"
     },
     "catalog": {
       "intro": "Crea, renombra, reordena o desactiva categorías y servicios. Lo que ya usan solicitudes o profesionales solo se puede desactivar; borrar es para lo creado por error. Los cambios pueden tardar hasta 5 minutos en verse en la web pública.",
@@ -824,6 +825,51 @@
       "landingNameEs": "Nombre corto en la landing (español)",
       "landingNameEn": "Nombre corto en la landing (inglés)",
       "landingNameHint": "Opcional, hasta {max} caracteres. Si lo dejas vacío, la tarjeta usa el nombre del servicio."
+    },
+    "accessTokens": {
+      "intro": "Crea un token personal para conectar un asistente IA (Claude Code, Cursor, Claude Desktop o Gemini CLI) con la plataforma y consultarla desde el chat.",
+      "privacyNote": "Los datos que el asistente lee se envían a su proveedor de IA. El token actúa con tus mismos permisos de administrador: no lo compartas y revócalo si se filtra.",
+      "createTitle": "Nuevo token",
+      "nameLabel": "Nombre",
+      "nameHint": "Para reconocerlo, p. ej. «Claude Code portátil».",
+      "nameRequired": "Ponle un nombre al token.",
+      "nameTooLong": "Máximo {max} caracteres.",
+      "expiryLabel": "Caduca en",
+      "expiryOption": "{days} días",
+      "create": "Crear token",
+      "secretTitle": "Token «{name}» creado",
+      "secretWarning": "Cópialo ahora: no se volverá a mostrar. Si lo pierdes, revócalo y crea otro.",
+      "secretLabel": "Token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyLabel": "Copiar {label}",
+      "dismiss": "Ya lo he guardado",
+      "howToTitle": "Cómo conectar",
+      "howToUrl": "URL del servidor MCP",
+      "howToCommand": "Ejemplo con Claude Code",
+      "howToOther": "En Cursor, Claude Desktop o Gemini CLI, añade un servidor MCP por HTTP con esa URL y la cabecera «Authorization: Bearer '<token>'».",
+      "listTitle": "Tus tokens",
+      "empty": "Todavía no has creado ningún token.",
+      "columns": {
+        "name": "Nombre",
+        "prefix": "Prefijo",
+        "created": "Creado",
+        "expires": "Caduca",
+        "lastUsed": "Último uso",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "never": "Nunca",
+      "status": {
+        "active": "Activo",
+        "expired": "Caducado",
+        "revoked": "Revocado"
+      },
+      "revoke": "Revocar",
+      "revokeLabel": "Revocar el token «{name}»",
+      "confirmTitle": "¿Revocar «{name}»?",
+      "confirmBody": "El asistente que lo use dejará de tener acceso en su siguiente petición. No se puede deshacer.",
+      "confirm": "Revocar token"
     }
   },
   "errors": {
@@ -916,7 +962,9 @@
       "name_es": "Nombre en español",
       "name_en": "Nombre en inglés",
       "suggested_price_cents": "Precio sugerido",
-      "sort_order": "Orden"
+      "sort_order": "Orden",
+      "name": "Nombre",
+      "expires_in_days": "Caducidad"
     },
     "fieldError": {
       "intro": "Revisa el formulario: {details}.",
@@ -937,7 +985,10 @@
     "SERVICE_NOT_FOUND": "Ese servicio ya no existe. Recarga la página.",
     "SUBSCRIPTION_NOT_AVAILABLE": "La mensualidad todavía no está disponible. Inténtalo más tarde.",
     "FEATURED_SERVICE_NEEDS_IMAGE": "Un servicio destacado en la landing necesita su foto. Súbela antes de guardar.",
-    "INVALID_UNSUBSCRIBE_TOKEN": "El enlace de baja no es válido. Desactiva el resumen desde Mi perfil."
+    "INVALID_UNSUBSCRIBE_TOKEN": "El enlace de baja no es válido. Desactiva el resumen desde Mi perfil.",
+    "ACCESS_TOKEN_NOT_FOUND": "Ese token no existe o no es tuyo.",
+    "ACCESS_TOKEN_LIMIT": "Has llegado al máximo de {max} tokens activos: revoca uno antes de crear otro.",
+    "FEATURE_DISABLED": "Esta funcionalidad no está disponible."
   },
   "validation": {
     "categoryRequired": "Elige un oficio.",

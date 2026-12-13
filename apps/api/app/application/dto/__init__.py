@@ -18,6 +18,7 @@ from app.domain.models import (
     LeadPublicView,
     LeadSource,
     LeadStatus,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     ProfessionalDocument,
@@ -274,6 +275,20 @@ class RoleChangeResult:
     user: User
     event: UserRoleEvent | None
     """`None` si el usuario ya tenia ese rol."""
+
+
+@dataclass(frozen=True, slots=True)
+class IssuedAccessToken:
+    token: PersonalAccessToken
+    secret: str
+    """El secreto en claro: solo existe en esta respuesta, la BD guarda el hash."""
+
+
+@dataclass(frozen=True, slots=True)
+class UserCounts:
+    total: int
+    professionals: int
+    admins: int
 
 
 @dataclass(frozen=True, slots=True)

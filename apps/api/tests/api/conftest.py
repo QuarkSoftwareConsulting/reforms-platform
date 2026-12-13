@@ -48,6 +48,7 @@ TRUNCATE_ORDER = (
     "feature_flags",
     "processed_payment_events",
     "rate_limit_counters",
+    "outbound_emails",
     "invoices",
     "credit_entries",
     "professional_accounts",

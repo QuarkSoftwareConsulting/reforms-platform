@@ -25,14 +25,19 @@ from tests.factories import make_lead
 pytestmark = pytest.mark.integration
 
 
-async def add_user(session: AsyncSession, email: str, role: UserRole) -> User:
+async def add_user(
+    session: AsyncSession,
+    email: str,
+    role: UserRole,
+    created_at: datetime = datetime(2026, 3, 1, tzinfo=UTC),
+) -> User:
     user = await SqlAlchemyUserRepository(session).add(
         User(
             id=uuid4(),
             firebase_uid=f"fb-{email}",
             email=Email(email),
             role=role,
-            created_at=datetime(2026, 3, 1, tzinfo=UTC),
+            created_at=created_at,
         )
     )
     await session.commit()
@@ -103,6 +108,27 @@ async def test_directory_joins_profile_for_search_and_status(
     assert pending == 1
     assert await users.count_admin(AdminUserFilters()) == 2
     assert (await users.get_by_email(" ADMIN@example.com ")) is not None
+
+
+async def test_directory_filters_by_signup_instant_with_an_exclusive_end(
+    session: AsyncSession,
+) -> None:
+    users = SqlAlchemyUserRepository(session)
+    start = datetime(2026, 3, 1, tzinfo=UTC)
+    end = datetime(2026, 3, 2, tzinfo=UTC)
+    await add_user(
+        session, "before@example.com", UserRole.PROFESSIONAL, start - timedelta(seconds=1)
+    )
+    await add_user(session, "first@example.com", UserRole.PROFESSIONAL, start)
+    await add_user(session, "admin@example.com", UserRole.ADMIN, start + timedelta(hours=5))
+    await add_user(session, "at-end@example.com", UserRole.PROFESSIONAL, end)
+
+    in_range = AdminUserFilters(created_from=start, created_to=end)
+    listed = await users.list_admin(in_range)
+
+    assert {user.email.value for user in listed} == {"first@example.com", "admin@example.com"}
+    assert await users.count_admin(in_range) == 2
+    assert await users.count_admin(AdminUserFilters(created_from=start, role=UserRole.ADMIN)) == 1
 
 
 async def test_daily_counts_cut_days_in_madrid_time(

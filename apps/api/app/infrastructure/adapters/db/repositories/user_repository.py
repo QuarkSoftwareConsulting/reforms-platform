@@ -108,6 +108,10 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             stmt = stmt.where(UserRow.role == filters.role)
         if filters.verification_status is not None:
             stmt = stmt.where(ProfessionalRow.verification_status == filters.verification_status)
+        if filters.created_from is not None:
+            stmt = stmt.where(UserRow.created_at >= filters.created_from)
+        if filters.created_to is not None:
+            stmt = stmt.where(UserRow.created_at < filters.created_to)
         if filters.query:
             pattern = f"%{filters.query.strip()}%"
             stmt = stmt.where(
