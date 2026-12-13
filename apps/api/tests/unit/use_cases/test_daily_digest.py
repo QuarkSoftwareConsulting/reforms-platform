@@ -21,7 +21,10 @@ from app.domain.exceptions import InvalidUnsubscribeTokenError
 from app.domain.models import (
     LeadStatus,
     Professional,
+    ProjectSchedule,
+    PropertyType,
     PurchaseStatus,
+    Service,
     SubscriptionStatus,
     User,
     VerificationStatus,
@@ -31,6 +34,7 @@ from app.infrastructure.adapters.email import HmacUnsubscribeTokens
 from tests.conftest import API_URL, WEB_URL, World
 from tests.factories import (
     BARCELONA,
+    make_consent,
     make_lead,
     make_lead_location,
     make_professional,
@@ -364,6 +368,35 @@ class TestSending:
         assert "Esta si" in message.text
         for excluded in ("Demasiado antigua", "Otro oficio", "Lejos de su zona", "Sin plazas"):
             assert excluded not in message.text
+
+    async def test_each_request_shows_service_postcode_schedule_property_slots_and_vat(
+        self, world: World, setup: Setup
+    ) -> None:
+        wardrobes = Service(
+            id=uuid4(), slug="armarios", name_es="Armarios a medida", name_en="Wardrobes"
+        )
+        setup.category.services.append(wardrobes)
+        lead_id = setup.add_lead(
+            title="Armario empotrado",
+            service_ids=[wardrobes.id],
+            property_type=PropertyType.FLAT,
+            schedule=ProjectSchedule.WITHIN_WEEKS,
+            purchases_count=1,
+            # El CP completo solo sale si el cliente acepto mostrarlo (como en el explorador).
+            consent=make_consent(allows_public_preview=True),
+        )
+        postal_code = world.leads.items[lead_id].location.postal_code.value
+
+        await run_digest(world)
+
+        (message,) = world.email_sender.sent
+        for body in (message.text, unescape(message.html)):
+            assert "Armarios a medida" in body
+            assert postal_code in body
+            assert "En 2-4 semanas" in body
+            assert "Piso" in body
+            assert "Quedan 2 de 3 plazas" in body
+            assert "IVA incluido" in body
 
     async def test_leaves_out_requests_it_already_bought(self, world: World, setup: Setup) -> None:
         bought = setup.add_lead(title="Ya comprada")

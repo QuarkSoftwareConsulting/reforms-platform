@@ -231,17 +231,26 @@ class SendDailyDigest:
     ) -> EmailMessage:
         token = self.tokens.issue(professional.id)
         base = f"{self.web_url.rstrip('/')}/{DEFAULT_LOCALE}"
-        items: list[dict[str, str]] = []
+        items: list[dict[str, object]] = []
         for row in rows:
+            # Solo la vista publica: lo mismo que el explorador ensena antes de pagar.
             view = row.lead.public_view()
             category = categories.get(view.category_id)
             if category is None:
                 continue
+            services = category.services_named(view.service_ids)
             items.append(
                 {
                     "title": view.title,
                     "category": category.name(DEFAULT_LOCALE),
+                    "services": ", ".join(s.name(DEFAULT_LOCALE) for s in services),
                     "place": f"{view.city} {view.postal_code}" if view.postal_code else view.city,
+                    # Codigos estables: la plantilla de cada idioma pone la etiqueta.
+                    "property_type": view.property_type.value if view.property_type else "",
+                    "schedule": view.schedule.value if view.schedule else "",
+                    "remaining_slots": view.remaining_slots,
+                    "max_purchases": view.max_purchases,
+                    # El precio de venta ya incluye el IVA; la plantilla lo indica.
                     "price": format_price(
                         row.lead.sale_price(suggested=category.suggested_lead_price)
                     ),

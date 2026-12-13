@@ -1,10 +1,12 @@
+{% from "es/_lead_labels.txt" import PROPERTY_TYPES, SCHEDULES -%}
 Hola.
 
 {% if total == 1 %}Ha llegado 1 solicitud nueva{% else %}Han llegado {{ total }} solicitudes nuevas{% endif %} que encajan con tus oficios y tu zona de trabajo:
 
 {% for lead in leads %}
 - {{ lead.title }}
-  {{ lead.category }} · {{ lead.place }} · Contacto: {{ lead.price }}
+  {{ lead.category }}{% if lead.services %} ({{ lead.services }}){% endif %} · {{ lead.place }}{% if lead.property_type %} · {{ PROPERTY_TYPES.get(lead.property_type, lead.property_type) }}{% endif %}{% if lead.schedule %} · Plazo: {{ SCHEDULES.get(lead.schedule, lead.schedule) }}{% endif +%}
+  Quedan {{ lead.remaining_slots }} de {{ lead.max_purchases }} plazas · Contacto: {{ lead.price }} (IVA incluido)
   {{ lead.url }}
 
 {% endfor %}

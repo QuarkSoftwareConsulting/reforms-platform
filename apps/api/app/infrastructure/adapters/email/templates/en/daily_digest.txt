@@ -1,10 +1,12 @@
+{% from "en/_lead_labels.txt" import PROPERTY_TYPES, SCHEDULES -%}
 Hello.
 
 {% if total == 1 %}1 new request has arrived{% else %}{{ total }} new requests have arrived{% endif %} that match your trades and work area:
 
 {% for lead in leads %}
 - {{ lead.title }}
-  {{ lead.category }} · {{ lead.place }} · Contact: {{ lead.price }}
+  {{ lead.category }}{% if lead.services %} ({{ lead.services }}){% endif %} · {{ lead.place }}{% if lead.property_type %} · {{ PROPERTY_TYPES.get(lead.property_type, lead.property_type) }}{% endif %}{% if lead.schedule %} · Timing: {{ SCHEDULES.get(lead.schedule, lead.schedule) }}{% endif +%}
+  {{ lead.remaining_slots }} of {{ lead.max_purchases }} slots left · Contact: {{ lead.price }} (VAT included)
   {{ lead.url }}
 
 {% endfor %}
