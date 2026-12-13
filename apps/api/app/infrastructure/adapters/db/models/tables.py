@@ -119,6 +119,28 @@ class UserRoleEventRow(Base, UUIDPrimaryKeyMixin):
     __table_args__ = (Index("ix_user_role_events_user_id", "user_id"),)
 
 
+class PersonalAccessTokenRow(Base, UUIDPrimaryKeyMixin):
+    """Tokens de acceso de los clientes de chat. Solo el hash: el secreto no se guarda."""
+
+    __tablename__ = "personal_access_tokens"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_personal_access_tokens_user_id", "user_id"),
+        CheckConstraint("expires_at > created_at", name="expiry"),
+    )
+
+
 class CategoryRow(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "categories"
 

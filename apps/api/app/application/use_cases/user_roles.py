@@ -7,10 +7,17 @@ peticion, sin esperar a que caduque el token del usuario.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from app.application.dto import AdminUserItem, AdminUserListResult, RoleChangeResult
+from app.application.dto import (
+    AdminUserItem,
+    AdminUserListResult,
+    RoleChangeResult,
+    UserCounts,
+)
 from app.application.ports import (
     AdminUserFilters,
     ClockPort,
@@ -20,9 +27,9 @@ from app.application.ports import (
     UnitOfWork,
     UserRepositoryPort,
 )
-from app.application.use_cases.admin_operations import MAX_PAGE_SIZE
-from app.domain.exceptions import LastAdminError, UserNotFoundError
-from app.domain.models import User, UserRole, UserRoleEvent
+from app.application.use_cases.admin_operations import BUSINESS_TIMEZONE, MAX_PAGE_SIZE, day_start
+from app.domain.exceptions import LastAdminError, UserNotFoundError, ValidationError
+from app.domain.models import User, UserRole, UserRoleEvent, VerificationStatus
 
 
 @dataclass(slots=True)
@@ -103,6 +110,8 @@ class ListAdminUsers:
             query=filters.query.strip() if filters.query and filters.query.strip() else None,
             role=filters.role,
             verification_status=filters.verification_status,
+            created_from=filters.created_from,
+            created_to=filters.created_to,
             limit=min(max(filters.limit, 1), MAX_PAGE_SIZE),
             offset=max(filters.offset, 0),
         )
@@ -132,3 +141,40 @@ class ListAdminUsers:
                 )
             )
         return items
+
+
+@dataclass(slots=True)
+class CountAdminUsers:
+    """Cuantas cuentas hay, por rol, opcionalmente dadas de alta en un rango de dias.
+
+    Los dias se cortan en la zona del negocio, como las graficas del dashboard. El
+    cliente no tiene cuenta (publica como invitado): no cuenta como usuario.
+    """
+
+    users: UserRepositoryPort
+    timezone: str = BUSINESS_TIMEZONE
+
+    async def execute(
+        self,
+        *,
+        from_day: date | None = None,
+        to_day: date | None = None,
+        verification_status: VerificationStatus | None = None,
+    ) -> UserCounts:
+        if from_day and to_day and from_day > to_day:
+            raise ValidationError("La fecha inicial debe ser anterior a la final")
+        zone = ZoneInfo(self.timezone)
+        base = AdminUserFilters(
+            verification_status=verification_status,
+            created_from=day_start(from_day, zone) if from_day else None,
+            # El dia final entra entero: el limite es la medianoche siguiente, exclusiva.
+            created_to=day_start(to_day + timedelta(days=1), zone) if to_day else None,
+        )
+        by_role = {
+            role: await self.users.count_admin(replace(base, role=role)) for role in UserRole
+        }
+        return UserCounts(
+            total=sum(by_role.values()),
+            professionals=by_role[UserRole.PROFESSIONAL],
+            admins=by_role[UserRole.ADMIN],
+        )

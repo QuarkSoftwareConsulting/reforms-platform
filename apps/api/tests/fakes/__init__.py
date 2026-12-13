@@ -5,11 +5,12 @@ precision los escenarios de concurrencia y de reintento de webhooks.
 """
 
 from tests.fakes.auth_links import FakeAuthActionLinks
-from tests.fakes.clock import FakeClock, SequentialIdGenerator
+from tests.fakes.clock import FakeClock, SequentialIdGenerator, SequentialSecrets
 from tests.fakes.email import FakeEmailSender
 from tests.fakes.payments import FakePaymentGateway
 from tests.fakes.phone_verification import FAKE_CODE, FakePhoneVerifier
 from tests.fakes.repositories import (
+    InMemoryAccessTokenRepository,
     InMemoryCategoryRepository,
     InMemoryCreditLedgerRepository,
     InMemoryFeatureFlagRepository,
@@ -38,6 +39,7 @@ __all__ = [
     "FakePhoneVerifier",
     "FakeStorage",
     "FakeTokenVerifier",
+    "InMemoryAccessTokenRepository",
     "InMemoryCategoryRepository",
     "InMemoryCreditLedgerRepository",
     "InMemoryFeatureFlagRepository",
@@ -54,4 +56,5 @@ __all__ = [
     "InMemoryUnitOfWork",
     "InMemoryUserRepository",
     "SequentialIdGenerator",
+    "SequentialSecrets",
 ]

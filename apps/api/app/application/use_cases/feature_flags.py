@@ -20,3 +20,19 @@ class ListFeatureFlags:
 
     async def execute(self) -> list[FeatureFlag]:
         return await self.flags.list_for(self.environment)
+
+
+@dataclass(slots=True)
+class IsFeatureEnabled:
+    """Si una flag esta encendida en el entorno del despliegue.
+
+    Para lo que el backend debe proteger, no solo ocultar: `<Feature>` en la web es una
+    comodidad de interfaz. Una flag que no existe cuenta como apagada.
+    """
+
+    flags: FeatureFlagRepositoryPort
+    environment: FlagEnvironment
+
+    async def execute(self, name: str) -> bool:
+        flags = await self.flags.list_for(self.environment)
+        return any(flag.name == name and flag.enabled for flag in flags)
