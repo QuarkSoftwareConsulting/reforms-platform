@@ -194,6 +194,8 @@ class SendDailyDigest:
             created_from=start,
             created_before=end,
             open_only=True,
+            # Lo que ya compro no es "nuevo" para el ni cuenta en el asunto (D4).
+            exclude_purchased_by=professional.id,
             limit=MAX_LEADS_IN_DIGEST,
         )
         total = await self.leads.count(filters)

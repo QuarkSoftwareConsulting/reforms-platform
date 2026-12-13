@@ -21,6 +21,7 @@ from app.domain.exceptions import InvalidUnsubscribeTokenError
 from app.domain.models import (
     LeadStatus,
     Professional,
+    PurchaseStatus,
     SubscriptionStatus,
     User,
     VerificationStatus,
@@ -28,7 +29,13 @@ from app.domain.models import (
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.email import HmacUnsubscribeTokens
 from tests.conftest import API_URL, WEB_URL, World
-from tests.factories import BARCELONA, make_lead, make_lead_location, make_professional
+from tests.factories import (
+    BARCELONA,
+    make_lead,
+    make_lead_location,
+    make_professional,
+    make_purchase,
+)
 
 MADRID = ZoneInfo("Europe/Madrid")
 # El reloj de los tests (factories.NOW) marca el 1 de marzo a las 13:00 de Madrid: el
@@ -357,6 +364,49 @@ class TestSending:
         assert "Esta si" in message.text
         for excluded in ("Demasiado antigua", "Otro oficio", "Lejos de su zona", "Sin plazas"):
             assert excluded not in message.text
+
+    async def test_leaves_out_requests_it_already_bought(self, world: World, setup: Setup) -> None:
+        bought = setup.add_lead(title="Ya comprada")
+        setup.add_lead(title="Nueva")
+        paid = make_purchase(
+            lead_id=bought, professional_id=setup.professional.id, status=PurchaseStatus.PAID
+        )
+        world.purchases.items[paid.id] = paid
+
+        await run_digest(world)
+
+        (message,) = world.email_sender.sent
+        assert "Nueva" in message.text
+        assert "Ya comprada" not in message.text
+        assert "1 solicitud nueva" in message.subject
+
+    async def test_only_bought_requests_means_nothing_to_send(
+        self, world: World, setup: Setup
+    ) -> None:
+        bought = setup.add_lead()
+        paid = make_purchase(
+            lead_id=bought, professional_id=setup.professional.id, status=PurchaseStatus.PAID
+        )
+        world.purchases.items[paid.id] = paid
+
+        report = await run_digest(world)
+
+        assert (report.queued, report.skipped) == (0, 1)
+
+    async def test_a_request_with_only_reserved_slots_still_shows(
+        self, world: World, setup: Setup
+    ) -> None:
+        # D4: una plaza reservada sin pagar no ocupa plaza, ni siquiera la propia.
+        lead_id = setup.add_lead(title="Reservada")
+        reserved = make_purchase(
+            lead_id=lead_id, professional_id=setup.professional.id, status=PurchaseStatus.RESERVED
+        )
+        world.purchases.items[reserved.id] = reserved
+
+        await run_digest(world)
+
+        (message,) = world.email_sender.sent
+        assert "Reservada" in message.text
 
     async def test_caps_the_list_and_says_how_many_more(self, world: World, setup: Setup) -> None:
         for i in range(MAX_LEADS_IN_DIGEST + 2):

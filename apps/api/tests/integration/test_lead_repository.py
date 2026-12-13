@@ -419,6 +419,40 @@ class TestDigestWindow:
         assert edge_end.id not in found
         assert await repo.count(filters) == 2
 
+    async def test_exclude_purchased_by_leaves_out_only_paid_purchases_of_that_professional(
+        self, session: AsyncSession, carpentry: Category, madrid_carpenter: Professional
+    ) -> None:
+        paid = await store_lead(session, carpentry)
+        reserved = await store_lead(session, carpentry)
+        untouched = await store_lead(session, carpentry)
+        purchases = SqlAlchemyPurchaseRepository(session)
+        for lead, status in ((paid, PurchaseStatus.PAID), (reserved, PurchaseStatus.RESERVED)):
+            await purchases.add(
+                Purchase(
+                    id=uuid4(),
+                    lead_id=lead.id,
+                    professional_id=madrid_carpenter.id,
+                    price=Money(500, "EUR"),
+                    status=status,
+                    created_at=datetime.now(UTC),
+                    paid_at=datetime.now(UTC) if status is PurchaseStatus.PAID else None,
+                    reserved_until=(
+                        datetime.now(UTC) + timedelta(minutes=30)
+                        if status is PurchaseStatus.RESERVED
+                        else None
+                    ),
+                )
+            )
+        await session.commit()
+        repo = SqlAlchemyLeadRepository(session)
+        filters = LeadSearchFilters(exclude_purchased_by=madrid_carpenter.id)
+
+        found = {row.lead.id for row in await repo.search(filters)}
+
+        assert found == {reserved.id, untouched.id}
+        assert await repo.count(filters) == 2
+        assert await repo.count(LeadSearchFilters(exclude_purchased_by=uuid4())) == 3
+
     async def test_open_only_leaves_out_exhausted_requests(
         self, session: AsyncSession, carpentry: Category
     ) -> None:

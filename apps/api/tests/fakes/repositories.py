@@ -208,6 +208,10 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             return False
         if filters.created_from is not None and lead.created_at < filters.created_from:
             return False
+        if filters.exclude_purchased_by is not None and self._paid_by(
+            lead.id, filters.exclude_purchased_by
+        ):
+            return False
         if filters.created_before is not None and lead.created_at >= filters.created_before:
             return False
         if (
@@ -254,6 +258,15 @@ class InMemoryLeadRepository(LeadRepositoryPort):
     async def count(self, filters: LeadSearchFilters) -> int:
         await _round_trip()
         return sum(1 for lead in self.items.values() if self._matches(lead, filters))
+
+    def _paid_by(self, lead_id: UUID, professional_id: UUID) -> bool:
+        purchases = getattr(self.purchase_index, "items", {})
+        return any(
+            p.lead_id == lead_id
+            and p.professional_id == professional_id
+            and p.status is PurchaseStatus.PAID
+            for p in purchases.values()
+        )
 
     async def search_admin(self, filters: AdminLeadFilters) -> list[Lead]:
         await _round_trip()

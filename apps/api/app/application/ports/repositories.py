@@ -70,6 +70,9 @@ class LeadSearchFilters:
     """Solo solicitudes publicadas antes de este instante (excluido)."""
     open_only: bool = False
     """Excluye las agotadas: sin plaza no hay nada que ofrecer (resumen diario)."""
+    exclude_purchased_by: UUID | None = None
+    """Excluye las que este profesional ya compro y pago (resumen diario). Una reserva
+    sin pagar no cuenta: la solicitud sigue saliendo."""
     limit: int = 20
     offset: int = 0
 
