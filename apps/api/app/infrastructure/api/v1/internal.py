@@ -64,14 +64,10 @@ async def send_daily_digest(container: ContainerDep) -> DailyDigestReportOut:
     """Mismo caso de uso que `python -m app.jobs.send_daily_digest`."""
     report = await container.send_daily_digest.execute()
     logger.info(
-        "resumen_diario_enviado",
-        sent=report.sent,
-        skipped=report.skipped,
-        failed=report.failed,
-        origin="http",
+        "resumen_diario_encolado", queued=report.queued, skipped=report.skipped, origin="http"
     )
     # Solo contadores: ni destinatarios ni solicitudes salen por aqui.
-    return DailyDigestReportOut(sent=report.sent, skipped=report.skipped, failed=report.failed)
+    return DailyDigestReportOut(queued=report.queued, skipped=report.skipped)
 
 
 @router.post("/send-notifications", response_model=DeliveredEmailsOut)

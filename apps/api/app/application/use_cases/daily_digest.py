@@ -7,25 +7,28 @@ destinatarios es `list_daily_digest_recipients`, que filtra por la preferencia.
 Reglas que no se deben deshacer:
 - El resumen solo muestra lo que el explorador ya muestra antes de pagar (titulo, oficio,
   ciudad, precio): nunca nombre, telefono ni email del cliente (AGENTS.md 4.4).
-- Un fallo de correo con un profesional no frena a los demas ni avanza su ultimo envio:
-  manana lo recibira con lo que se le quedo atras.
-- El envio se hace fuera de cualquier transaccion: un proveedor lento no retiene
-  conexiones de la base de datos.
+- Ventana fija (issue #81, D4): entran las solicitudes publicadas entre las 12:00 de
+  ayer (incluida) y las 12:00 de hoy (excluida), hora de Madrid. Solo depende del dia
+  del envio, no de la hora real de ejecucion ni de envios anteriores.
+- Como maximo un resumen por profesional y dia: se encola en la cola de correos con la
+  clave `profesional:dia`, que es unica. Repetir el envio, o lanzarlo dos veces a la
+  vez, no duplica nada. La entrega (y sus reintentos) es cosa de `DeliverPendingEmails`,
+  asi que aqui no se espera a ningun proveedor.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from urllib.parse import quote
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from app.application.ports import (
     CategoryRepositoryPort,
     ClockPort,
     EmailMessage,
-    EmailPort,
     EmailTemplatePort,
     LeadRepositoryPort,
     LeadSearchFilters,
@@ -35,21 +38,23 @@ from app.application.ports import (
     UnsubscribeTokenPort,
     UserRepositoryPort,
 )
+from app.application.use_cases.email_outbox import EmailOutbox
 from app.application.use_cases.list_leads import restricted_category_ids
-from app.domain.exceptions import EmailDeliveryUnavailableError, InvalidUnsubscribeTokenError
+from app.domain.exceptions import InvalidUnsubscribeTokenError
 from app.domain.models import Category, Professional
 from app.domain.value_objects import Email, Money
 
 logger = logging.getLogger(__name__)
 
 TEMPLATE = "daily_digest"
+# Tipo en la cola de correos: junto con `profesional:dia` es la identidad del aviso.
+OUTBOX_KIND = "daily_digest"
 DEFAULT_LOCALE = "es"
 # Cuantas solicitudes se detallan en el correo; el resto se resume en "y N mas".
 MAX_LEADS_IN_DIGEST = 10
-# Sin envio previo, el primer resumen cubre el ultimo dia.
-FIRST_WINDOW = timedelta(hours=24)
-# Tras dias sin enviar (caida del proveedor, job parado) se recupera como mucho esto.
-MAX_CATCH_UP = timedelta(hours=48)
+# El envio es a las 12:00 de Madrid, tambien con el cambio de hora (issue #81, D4).
+DIGEST_TIMEZONE = ZoneInfo("Europe/Madrid")
+DIGEST_HOUR = time(12, 0)
 # Rutas: la baja de un clic es un POST de la API; la pagina de confirmacion, de la web
 # (apps/web: routes.unsubscribeDigest).
 API_UNSUBSCRIBE_PATH = "/api/v1/notifications/daily-digest/unsubscribe"
@@ -75,16 +80,26 @@ def format_price(price: Money) -> str:
     return f"{amount} {symbol}"
 
 
-def digest_window_start(professional: Professional, now: datetime) -> datetime:
-    """Desde cuando se cuentan las solicitudes nuevas (excluido).
+def digest_window(now: datetime) -> tuple[datetime, datetime, date]:
+    """Ventana del ultimo envio ya vencido: `[inicio, fin)` y el dia del envio.
 
-    El resumen siguiente empieza donde acabo el ultimo enviado, asi que ni se pierde ni se
-    repite nada aunque el job corra a destiempo o dos veces el mismo dia.
+    El envio del dia D cubre de las 12:00 de D-1 (incluida) a las 12:00 de D (excluida),
+    hora de Madrid. Si el job arranca tarde, sigue siendo el envio de D; si arranca antes
+    de las 12:00, es el de D-1 (que ya estara encolado, y no se repite). Se construye con
+    la fecha local y no restando 24 h, para que el cambio de hora no mueva los bordes.
     """
-    last = professional.daily_digest_last_sent_at
-    if last is None:
-        return now - FIRST_WINDOW
-    return max(last, now - MAX_CATCH_UP)
+    local = now.astimezone(DIGEST_TIMEZONE)
+    day = local.date()
+    if local.time() < DIGEST_HOUR:
+        day -= timedelta(days=1)
+    end = datetime.combine(day, DIGEST_HOUR, tzinfo=DIGEST_TIMEZONE)
+    start = datetime.combine(day - timedelta(days=1), DIGEST_HOUR, tzinfo=DIGEST_TIMEZONE)
+    return start, end, day
+
+
+def digest_business_key(professional_id: UUID, day: date) -> str:
+    """Clave del aviso en la cola: un resumen por profesional y dia, sin datos personales."""
+    return f"{professional_id}:{day.isoformat()}"
 
 
 @dataclass(slots=True)
@@ -114,11 +129,14 @@ class UnsubscribeFromDailyDigest:
 
 @dataclass(frozen=True, slots=True)
 class DigestReport:
-    """Contadores del envio: es lo unico que el job y el endpoint cron devuelven."""
+    """Contadores del envio: es lo unico que el job y el endpoint cron devuelven.
 
-    sent: int = 0
+    `queued`: resumenes nuevos en la cola. `skipped`: profesionales sin nada que contar o
+    cuyo resumen de ese dia ya estaba encolado.
+    """
+
+    queued: int = 0
     skipped: int = 0
-    failed: int = 0
 
 
 @dataclass(slots=True)
@@ -129,36 +147,29 @@ class SendDailyDigest:
     categories: CategoryRepositoryPort
     clock: ClockPort
     uow: UnitOfWork
-    sender: EmailPort | None
+    outbox: EmailOutbox
     templates: EmailTemplatePort
     tokens: UnsubscribeTokenPort
     web_url: str
     api_url: str
 
     async def execute(self) -> DigestReport:
-        if self.sender is None:
-            logger.warning("resumen_diario_sin_correo_configurado")
-            return DigestReport()
-        now = self.clock.now()
-        sent = skipped = failed = 0
+        start, end, day = digest_window(self.clock.now())
+        queued = skipped = 0
         for professional in await self.professionals.list_daily_digest_recipients():
-            try:
-                delivered = await self._send_to(professional, now)
-            except EmailDeliveryUnavailableError:
-                # Sin el id en claro del email; con el id basta para investigar.
-                logger.warning("resumen_diario_no_entregado: professional=%s", professional.id)
-                failed += 1
-                continue
-            if delivered:
-                sent += 1
+            if await self._enqueue_for(professional, start=start, end=end, day=day):
+                queued += 1
             else:
                 skipped += 1
-        logger.info("resumen_diario: enviados=%d omitidos=%d fallidos=%d", sent, skipped, failed)
-        return DigestReport(sent=sent, skipped=skipped, failed=failed)
+        logger.info(
+            "resumen_diario: dia=%s encolados=%d omitidos=%d", day.isoformat(), queued, skipped
+        )
+        return DigestReport(queued=queued, skipped=skipped)
 
-    async def _send_to(self, professional: Professional, now: datetime) -> bool:
-        """`True` si se envio; `False` si no habia nada que contar."""
-        assert self.sender is not None
+    async def _enqueue_for(
+        self, professional: Professional, *, start: datetime, end: datetime, day: date
+    ) -> bool:
+        """`True` si se encolo; `False` si no habia nada que contar o ya estaba encolado."""
         user = await self.users.get(professional.user_id)
         if user is None:
             return False
@@ -173,8 +184,8 @@ class SendDailyDigest:
             radius_km=professional.service_radius_km,
             service_ids=frozenset(professional.service_ids),
             restricted_category_ids=restricted_category_ids(professional, active.values()),
-            created_after=digest_window_start(professional, now),
-            created_until=now,
+            created_from=start,
+            created_before=end,
             open_only=True,
             limit=MAX_LEADS_IN_DIGEST,
         )
@@ -184,15 +195,14 @@ class SendDailyDigest:
         rows = await self.leads.search(filters, requester_professional_id=professional.id)
 
         message = self._compose(professional, user.email, rows, active, total)
-        await self.sender.send(message)
-
-        # Despues de enviar y en transaccion propia: si el envio falla, no se avanza.
         async with self.uow:
-            current = await self.professionals.get_for_update(professional.id)
-            if current is not None:
-                current.daily_digest_last_sent_at = now
-                await self.professionals.update(current)
-        return True
+            # La clave unica de la cola es el cerrojo: si otra ejecucion ya lo encolo
+            # (antes o a la vez), esta no anade nada.
+            return await self.outbox.enqueue(
+                kind=OUTBOX_KIND,
+                business_key=digest_business_key(professional.id, day),
+                message=message,
+            )
 
     def _compose(
         self,

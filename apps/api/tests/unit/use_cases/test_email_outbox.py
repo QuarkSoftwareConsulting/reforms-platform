@@ -56,6 +56,25 @@ async def test_enqueue_stores_a_pending_email_due_now(world: World) -> None:
     assert world.email_sender.sent == []  # encolar no envia
 
 
+async def test_the_headers_reach_the_provider(world: World) -> None:
+    # La baja en un clic (RFC 8058) viaja en cabeceras: no se pueden perder en la cola.
+    headers = {
+        "List-Unsubscribe": "<https://api.example.com/baja?token=t>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+    async with world.uow:
+        await world.email_outbox.enqueue(
+            kind="daily_digest",
+            business_key="pro-1:2026-03-01",
+            message=EmailMessage(to=Email(RECIPIENT), subject="s", text="t", headers=headers),
+        )
+
+    await world.deliver_emails.execute()
+
+    (sent,) = world.email_sender.sent
+    assert dict(sent.headers) == headers
+
+
 async def test_enqueue_twice_the_same_fact_keeps_a_single_email(world: World) -> None:
     assert await enqueue(world)
     assert not await enqueue(world)

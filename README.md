@@ -310,12 +310,20 @@ Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
 `cd apps/api && uv run python -m app.jobs.release_reservations`.
 
 **Resumen diario a los profesionales.** Cada profesional con el aviso activado (viene
-desactivado y se activa con la casilla de "Mi perfil") recibe un correo con las solicitudes nuevas de sus oficios y su
-zona desde el último resumen. Se programa igual que la liberación de reservas, **una vez al
-día**: `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token` (responde
-`200 {"sent": N, "skipped": N, "failed": N}`) o
-`cd apps/api && uv run python -m app.jobs.send_daily_digest`. Es seguro repetirlo: cada
-profesional avanza su propio "último envío", así que una segunda pasada no duplica correos.
+desactivado y se activa con la casilla de "Mi perfil") recibe un correo con las solicitudes
+de sus oficios y su zona publicadas entre las **12:00 de ayer (incluida) y las 12:00 de hoy
+(excluida), hora de Madrid**. La ventana solo depende del día del envío: si el cron arranca
+tarde, no cambia lo que entra. Se programa **a las 12:00 en la zona `Europe/Madrid`** (no en
+UTC, o con el cambio de hora saldría a las 11:00 o a las 13:00), por ejemplo con Cloud
+Scheduler:
+
+- `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token`; responde
+  `200 {"queued": N, "skipped": N}`. O sin HTTP:
+  `cd apps/api && uv run python -m app.jobs.send_daily_digest`.
+- No envía: deja cada resumen en la cola de correos con la clave `profesional:día`, y lo
+  entrega el job de `send-notifications` (abajo). Repetir el envío, o lanzarlo dos veces a la
+  vez, no encola un segundo resumen ese día.
+
 Cada correo lleva el enlace de baja (`/{locale}/baja-resumen?token=…`, sin sesión) y la
 cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/daily-digest/unsubscribe`).
 En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin

@@ -206,9 +206,9 @@ class InMemoryLeadRepository(LeadRepositoryPort):
             return False
         if filters.open_only and lead.status is not LeadStatus.PUBLISHED:
             return False
-        if filters.created_after is not None and lead.created_at <= filters.created_after:
+        if filters.created_from is not None and lead.created_at < filters.created_from:
             return False
-        if filters.created_until is not None and lead.created_at > filters.created_until:
+        if filters.created_before is not None and lead.created_at >= filters.created_before:
             return False
         if (
             lead.category_id in filters.restricted_category_ids

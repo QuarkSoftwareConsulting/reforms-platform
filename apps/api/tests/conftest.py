@@ -400,7 +400,7 @@ class World:
             categories=self.categories,
             clock=self.clock,
             uow=self.uow,
-            sender=self.email_sender,
+            outbox=self.email_outbox,
             templates=templates,
             tokens=self.unsubscribe_tokens,
             web_url=WEB_URL,

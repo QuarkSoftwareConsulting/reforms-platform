@@ -64,10 +64,10 @@ class LeadSearchFilters:
     En esos oficios solo ve las solicitudes de sus servicios o las que no indican
     ninguno; en el resto, todas. Sin servicios elegidos no se restringe nada.
     """
-    created_after: datetime | None = None
-    """Solo solicitudes publicadas despues de este instante (excluido)."""
-    created_until: datetime | None = None
-    """Solo solicitudes publicadas hasta este instante (incluido)."""
+    created_from: datetime | None = None
+    """Solo solicitudes publicadas desde este instante (incluido)."""
+    created_before: datetime | None = None
+    """Solo solicitudes publicadas antes de este instante (excluido)."""
     open_only: bool = False
     """Excluye las agotadas: sin plaza no hay nada que ofrecer (resumen diario)."""
     limit: int = 20

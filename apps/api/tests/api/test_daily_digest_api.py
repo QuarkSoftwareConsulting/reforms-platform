@@ -11,12 +11,13 @@ from app.config import Settings
 from app.domain.models import Category
 from app.infrastructure.api.dependencies import create_unsubscribe_tokens
 from tests.api.test_lead_lifecycle import create_profile, publish_lead
-from tests.fakes import FakeEmailSender
+from tests.fakes import FakeClock, FakeEmailSender
 
 pytestmark = pytest.mark.integration
 
 UNSUBSCRIBE = "/notifications/daily-digest/unsubscribe"
 CRON_URL = "/internal/jobs/send-daily-digest"
+DELIVER_URL = "/internal/jobs/send-notifications"
 CRON_TOKEN = "t0ken-de-prueba-" + "x" * 32
 
 
@@ -37,13 +38,13 @@ async def current_profile(api: AsyncClient, headers: dict[str, str]) -> dict:
 
 
 class TestProfileCheckbox:
-    async def test_new_professionals_have_it_on_by_default(
+    async def test_new_professionals_have_it_off_by_default(
         self, api: AsyncClient, carpentry_category: Category, pro_auth: dict[str, str]
     ) -> None:
         profile = await create_profile(api, carpentry_category, pro_auth)
 
-        assert profile["daily_digest_enabled"] is True
-        assert (await current_profile(api, pro_auth))["daily_digest_enabled"] is True
+        assert profile["daily_digest_enabled"] is False
+        assert (await current_profile(api, pro_auth))["daily_digest_enabled"] is False
 
     async def test_the_choice_is_saved_and_survives_a_reload(
         self, api: AsyncClient, carpentry_category: Category, pro_auth: dict[str, str]
@@ -71,7 +72,7 @@ class TestUnsubscribeLink:
         carpentry_category: Category,
         pro_auth: dict[str, str],
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth)
+        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
         token = token_for(api_settings, profile["id"])
 
         # Sin cabecera Authorization: es el enlace de un correo.
@@ -87,7 +88,7 @@ class TestUnsubscribeLink:
         carpentry_category: Category,
         pro_auth: dict[str, str],
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth)
+        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
         token = token_for(api_settings, profile["id"])
 
         # RFC 8058: POST con cuerpo de formulario `List-Unsubscribe=One-Click`.
@@ -105,7 +106,7 @@ class TestUnsubscribeLink:
         carpentry_category: Category,
         pro_auth: dict[str, str],
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth)
+        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
 
         # Los escaneres de enlaces abren los GET: nunca pueden dar de baja a nadie.
         response = await api.get(
@@ -122,7 +123,7 @@ class TestUnsubscribeLink:
         carpentry_category: Category,
         pro_auth: dict[str, str],
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth)
+        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
         valid = token_for(api_settings, profile["id"])
         tampered = valid[:-2] + ("AA" if not valid.endswith("AA") else "BB")
 
@@ -144,23 +145,31 @@ class TestCronEndpoint:
         carpentry_category: Category,
         pro_auth: dict[str, str],
         fake_email_sender: FakeEmailSender,
+        fake_clock: FakeClock,
     ) -> None:
-        profile = await create_profile(api, carpentry_category, pro_auth)
+        profile = await create_profile(api, carpentry_category, pro_auth, daily_digest_enabled=True)
         await publish_lead(api, carpentry_category)
         headers = {"X-Cron-Token": CRON_TOKEN}
 
+        # Publicada despues de las 12:00 de Madrid: sale en el resumen del dia siguiente.
+        fake_clock.advance(days=1)
         response = await api.post(CRON_URL, headers=headers)
 
         assert response.status_code == 200
-        assert response.json() == {"sent": 1, "skipped": 0, "failed": 0}
+        assert response.json() == {"queued": 1, "skipped": 0}
+        # Repetir el envio el mismo dia no encola otro.
+        assert (await api.post(CRON_URL, headers=headers)).json() == {"queued": 0, "skipped": 1}
+        await api.post(DELIVER_URL, headers=headers)
         (message,) = fake_email_sender.sent
         assert message.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
 
         # Tras darse de baja, otro resumen con solicitudes nuevas ya no le llega.
         await api.post(UNSUBSCRIBE, params={"token": token_for(api_settings, profile["id"])})
         await publish_lead(api, carpentry_category)
+        fake_clock.advance(days=1)
         response = await api.post(CRON_URL, headers=headers)
-        assert response.json() == {"sent": 0, "skipped": 0, "failed": 0}
+        assert response.json() == {"queued": 0, "skipped": 0}
+        await api.post(DELIVER_URL, headers=headers)
         assert len(fake_email_sender.sent) == 1
 
     async def test_requires_the_cron_token(

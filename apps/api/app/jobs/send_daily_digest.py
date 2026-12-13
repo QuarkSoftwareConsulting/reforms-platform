@@ -1,7 +1,8 @@
-"""Job diario: envia el resumen de solicitudes nuevas a los profesionales con el aviso activo.
+"""Job diario: encola el resumen de solicitudes nuevas de los profesionales con el aviso activo.
 
-Pensado para correr una vez al dia (cron). Es seguro repetirlo: cada profesional avanza su
-propio "ultimo envio", asi que una segunda pasada el mismo dia no repite ni un correo.
+Se programa a las 12:00 hora de Madrid (zona `Europe/Madrid`, no UTC). Es seguro repetirlo:
+el resumen de cada profesional y dia tiene una clave unica en la cola de correos, asi que
+una segunda pasada (o dos a la vez) no encola nada mas. Lo entrega `send_notifications`.
 
     uv run python -m app.jobs.send_daily_digest
 """
@@ -30,16 +31,10 @@ async def main() -> int:
         async with infra.session_factory() as session:
             container = RequestContainer.build(infra, session)
             report = await container.send_daily_digest.execute()
-        logger.info(
-            "resumen_diario_enviado", sent=report.sent, skipped=report.skipped, failed=report.failed
-        )
-        print(
-            f"Resumen diario: {report.sent} enviados, "
-            f"{report.skipped} omitidos, {report.failed} fallidos"
-        )
+        logger.info("resumen_diario_encolado", queued=report.queued, skipped=report.skipped)
+        print(f"Resumen diario: {report.queued} encolados, {report.skipped} omitidos")
     finally:
         await infra.engine.dispose()
-    # Un fallo parcial no es un error del job: el siguiente envio recupera lo que se quedo.
     return 0
 
 

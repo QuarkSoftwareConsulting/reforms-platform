@@ -175,8 +175,6 @@ class Professional:
     daily_digest_enabled: bool = False
     """Recibe el resumen diario de solicitudes nuevas. Desactivado por defecto (decision D5):
     cada profesional lo activa desde su perfil."""
-    daily_digest_last_sent_at: datetime | None = None
-    """Hasta cuando cubre el ultimo resumen enviado: el siguiente empieza ahi."""
 
     def __post_init__(self) -> None:
         self.business_name = self.business_name.strip()

@@ -8,7 +8,8 @@ mismo aviso se encole (y salga) dos veces.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
@@ -55,6 +56,9 @@ class OutboundEmail:
     last_error: str | None = None
     """Tipo del ultimo error, sin el mensaje: el mensaje del proveedor puede citar datos."""
 
+    headers: dict[str, str] = field(default_factory=dict)
+    """Cabeceras extra del correo (p. ej. `List-Unsubscribe` de la baja en un clic)."""
+
     @classmethod
     def new(
         cls,
@@ -67,6 +71,7 @@ class OutboundEmail:
         text_body: str,
         html_body: str | None,
         now: datetime,
+        headers: Mapping[str, str] | None = None,
     ) -> OutboundEmail:
         if not kind.strip() or len(kind) > MAX_KIND_LENGTH:
             raise ValueError("El tipo de correo es obligatorio y corto")
@@ -84,6 +89,7 @@ class OutboundEmail:
             html_body=html_body,
             created_at=now,
             next_attempt_at=now,
+            headers=dict(headers or {}),
         )
 
     def is_due(self, now: datetime) -> bool:

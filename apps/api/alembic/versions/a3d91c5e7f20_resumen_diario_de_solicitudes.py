@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "a3d91c5e7f20"
 down_revision: str | None = "393fc6d5363b"
@@ -27,12 +28,18 @@ def upgrade() -> None:
             "daily_digest_enabled", sa.Boolean(), server_default=sa.text("false"), nullable=False
         ),
     )
+    # El resumen sale por la cola de correos y lleva la baja en un clic en cabeceras.
     op.add_column(
-        "professionals",
-        sa.Column("daily_digest_last_sent_at", sa.DateTime(timezone=True), nullable=True),
+        "outbound_emails",
+        sa.Column(
+            "headers",
+            postgresql.JSONB(astext_type=sa.Text()),
+            server_default=sa.text("'{}'::jsonb"),
+            nullable=False,
+        ),
     )
 
 
 def downgrade() -> None:
-    op.drop_column("professionals", "daily_digest_last_sent_at")
+    op.drop_column("outbound_emails", "headers")
     op.drop_column("professionals", "daily_digest_enabled")

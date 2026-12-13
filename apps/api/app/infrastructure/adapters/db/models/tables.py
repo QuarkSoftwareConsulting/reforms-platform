@@ -280,7 +280,6 @@ class ProfessionalRow(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     daily_digest_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
-    daily_digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[UserRow] = relationship(back_populates="professional")
     categories: Mapped[list[CategoryRow]] = relationship(
@@ -797,6 +796,10 @@ class OutboundEmailRow(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Cabeceras extra (baja en un clic del resumen diario); vacio en el resto.
+    headers: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     __table_args__ = (
         # Cerrojo de idempotencia: el mismo aviso del mismo hecho se encola una vez.

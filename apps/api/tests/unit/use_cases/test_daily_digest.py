@@ -1,22 +1,34 @@
 """Resumen diario de solicitudes nuevas y su baja (Etapa 1, fase 5)."""
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from html import unescape
 from urllib.parse import parse_qs, urlparse
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from app.application.dto import UpsertProfessionalInput
-from app.application.use_cases.daily_digest import MAX_LEADS_IN_DIGEST
+from app.application.use_cases.daily_digest import (
+    MAX_LEADS_IN_DIGEST,
+    DigestReport,
+    digest_window,
+)
 from app.domain.exceptions import InvalidUnsubscribeTokenError
 from app.domain.models import LeadStatus, Professional, User, VerificationStatus
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.email import HmacUnsubscribeTokens
 from tests.conftest import API_URL, WEB_URL, World
 from tests.factories import BARCELONA, make_lead, make_lead_location, make_professional
+
+MADRID = ZoneInfo("Europe/Madrid")
+# El reloj de los tests (factories.NOW) marca el 1 de marzo a las 13:00 de Madrid: el
+# envio de hoy cubre del 28 de febrero a las 12:00 (incluida) al 1 de marzo a las 12:00.
+TODAY_NOON = datetime(2026, 3, 1, 12, 0, tzinfo=MADRID)
+YESTERDAY_NOON = datetime(2026, 2, 28, 12, 0, tzinfo=MADRID)
 
 
 class Setup:
@@ -30,8 +42,10 @@ class Setup:
             world, user_id=self.user.id, category_ids={self.category.id}
         )
 
-    def add_lead(self, *, hours_ago: float = 1, **kwargs: object) -> UUID:
-        created = self.world.clock.now() - timedelta(hours=hours_ago)
+    def add_lead(
+        self, *, hours_ago: float = 3, at: datetime | None = None, **kwargs: object
+    ) -> UUID:
+        created = at or self.world.clock.now() - timedelta(hours=hours_ago)
         lead = make_lead(
             category_id=kwargs.pop("category_id", self.category.id),
             created_at=created,
@@ -58,6 +72,13 @@ def _add_subscriber(world: World, **kwargs: object) -> Professional:
     return world.add_professional(**kwargs)
 
 
+async def run_digest(world: World) -> DigestReport:
+    """Encola el resumen y vacia la cola, como harian el cron del resumen y el de envios."""
+    report = await world.send_digest.execute()
+    await world.deliver_emails.execute()
+    return report
+
+
 @pytest.fixture
 def setup(world: World) -> Setup:
     return Setup(world)
@@ -65,9 +86,126 @@ def setup(world: World) -> Setup:
 
 class TestDefaults:
     def test_a_new_professional_has_the_digest_off(self) -> None:
-        # D5: nobody gets a daily email they did not ask for; it is enabled from the profile.
+        # D5: nadie recibe un correo diario que no ha pedido; se activa desde el perfil.
         professional = make_professional()
         assert professional.daily_digest_enabled is False
+
+
+class TestWindow:
+    """D4: ventana fija de 12:00 a 12:00, hora de Madrid, sin depender de la ejecucion."""
+
+    @pytest.mark.parametrize(
+        "now",
+        [
+            datetime(2026, 3, 1, 11, 0, tzinfo=UTC),  # 12:00 en punto en Madrid (CET)
+            datetime(2026, 3, 1, 11, 20, tzinfo=UTC),  # el cron arranca 20 min tarde
+            datetime(2026, 3, 2, 10, 59, tzinfo=UTC),  # justo antes del envio del dia 2
+        ],
+    )
+    def test_the_window_only_depends_on_the_day_of_the_send(self, now: datetime) -> None:
+        start, end, day = digest_window(now)
+
+        assert (start, end) == (YESTERDAY_NOON, TODAY_NOON)
+        assert day.isoformat() == "2026-03-01"
+
+    def test_it_follows_madrid_time_across_the_summer_time_change(self) -> None:
+        # El 29 de marzo de 2026 Madrid pasa a CEST: las 12:00 son las 10:00 UTC.
+        start, end, day = digest_window(datetime(2026, 3, 29, 10, 5, tzinfo=UTC))
+
+        assert start == datetime(2026, 3, 28, 11, 0, tzinfo=UTC)
+        assert end == datetime(2026, 3, 29, 10, 0, tzinfo=UTC)
+        assert day.isoformat() == "2026-03-29"
+
+    async def test_the_edges_yesterday_noon_is_in_and_today_noon_is_out(
+        self, world: World, setup: Setup
+    ) -> None:
+        setup.add_lead(at=YESTERDAY_NOON, title="Ayer a las doce")
+        setup.add_lead(at=YESTERDAY_NOON - timedelta(seconds=1), title="Antes de la ventana")
+        setup.add_lead(at=TODAY_NOON - timedelta(seconds=1), title="Hoy casi a las doce")
+        setup.add_lead(at=TODAY_NOON, title="Hoy a las doce")
+
+        await run_digest(world)
+
+        (message,) = world.email_sender.sent
+        assert "Ayer a las doce" in message.text
+        assert "Hoy casi a las doce" in message.text
+        assert "Antes de la ventana" not in message.text
+        assert "Hoy a las doce" not in message.text
+
+    async def test_a_late_run_does_not_pull_in_requests_from_after_noon(
+        self, world: World, setup: Setup
+    ) -> None:
+        world.clock.set(TODAY_NOON + timedelta(minutes=20))
+        setup.add_lead(at=TODAY_NOON + timedelta(minutes=6), title="Publicada a las 12:06")
+        setup.add_lead(at=TODAY_NOON - timedelta(hours=2), title="De esta manana")
+
+        await run_digest(world)
+        (today,) = world.email_sender.sent
+        assert "De esta manana" in today.text
+        assert "Publicada a las 12:06" not in today.text
+
+        # Sale al dia siguiente, a su hora.
+        world.clock.set(TODAY_NOON + timedelta(days=1))
+        await run_digest(world)
+        tomorrow = world.email_sender.sent[1]
+        assert "Publicada a las 12:06" in tomorrow.text
+        assert "De esta manana" not in tomorrow.text
+
+
+class TestOncePerDay:
+    """Como maximo un resumen por profesional y dia, aunque el envio se repita."""
+
+    async def test_a_second_run_the_same_day_sends_nothing_even_with_new_requests(
+        self, world: World, setup: Setup
+    ) -> None:
+        setup.add_lead(title="Primera")
+        await run_digest(world)
+
+        # Entre las dos ejecuciones aparece una solicitud dentro de la ventana.
+        setup.add_lead(hours_ago=2, title="Segunda")
+        report = await run_digest(world)
+
+        assert report.queued == 0
+        assert len(world.email_sender.sent) == 1
+
+    async def test_two_simultaneous_runs_send_a_single_email(
+        self, world: World, setup: Setup
+    ) -> None:
+        setup.add_lead()
+
+        reports = await asyncio.gather(world.send_digest.execute(), world.send_digest.execute())
+        await world.deliver_emails.execute()
+
+        assert sorted(r.queued for r in reports) == [0, 1]
+        assert len(world.email_sender.sent) == 1
+
+    async def test_the_next_day_it_sends_again_with_only_that_days_requests(
+        self, world: World, setup: Setup
+    ) -> None:
+        setup.add_lead(title="Primera")
+        await run_digest(world)
+
+        world.clock.advance(hours=24)
+        setup.add_lead(hours_ago=2, title="Segunda")
+        await run_digest(world)
+
+        assert len(world.email_sender.sent) == 2
+        second = world.email_sender.sent[1]
+        assert "Segunda" in second.text
+        assert "Primera" not in second.text
+
+    async def test_it_is_queued_even_while_email_delivery_is_disabled(
+        self, world: World, setup: Setup
+    ) -> None:
+        # Con EMAIL_BACKEND=disabled la cola espera: el resumen sale al activarlo.
+        setup.add_lead()
+        world.deliver_emails.sender = None
+
+        report = await run_digest(world)
+
+        assert report.queued == 1
+        assert world.email_sender.sent == []
+        assert len(world.outbound_emails.items) == 1
 
 
 class TestSending:
@@ -76,9 +214,9 @@ class TestSending:
     ) -> None:
         setup.add_lead(title="Reparar armario de cocina")
 
-        report = await world.send_digest.execute()
+        report = await run_digest(world)
 
-        assert (report.sent, report.skipped, report.failed) == (1, 0, 0)
+        assert (report.queued, report.skipped) == (1, 0)
         (message,) = world.email_sender.sent
         assert message.to.value == "pro@example.com"
         assert "1 solicitud nueva" in message.subject
@@ -103,7 +241,7 @@ class TestSending:
     async def test_never_shows_the_clients_contact_data(self, world: World, setup: Setup) -> None:
         setup.add_lead()
 
-        await world.send_digest.execute()
+        await run_digest(world)
 
         (message,) = world.email_sender.sent
         body = message.text + message.html
@@ -111,9 +249,9 @@ class TestSending:
             assert private not in body
 
     async def test_nothing_new_sends_nothing(self, world: World, setup: Setup) -> None:
-        report = await world.send_digest.execute()
+        report = await run_digest(world)
 
-        assert (report.sent, report.skipped) == (0, 1)
+        assert (report.queued, report.skipped) == (0, 1)
         assert world.email_sender.sent == []
 
     async def test_only_offers_what_the_explorer_would_show(
@@ -130,65 +268,23 @@ class TestSending:
         setup.add_lead(status=LeadStatus.EXHAUSTED, title="Sin plazas")
         setup.add_lead(title="Esta si")
 
-        await world.send_digest.execute()
+        await run_digest(world)
 
         (message,) = world.email_sender.sent
         assert "Esta si" in message.text
         for excluded in ("Demasiado antigua", "Otro oficio", "Lejos de su zona", "Sin plazas"):
             assert excluded not in message.text
 
-    async def test_does_not_resend_and_continues_where_the_last_one_ended(
-        self, world: World, setup: Setup
-    ) -> None:
-        setup.add_lead(title="Primera")
-        await world.send_digest.execute()
-        assert len(world.email_sender.sent) == 1
-
-        # Segunda pasada el mismo dia: ni un correo mas.
-        await world.send_digest.execute()
-        assert len(world.email_sender.sent) == 1
-
-        # Al dia siguiente, solo lo nuevo.
-        world.clock.advance(hours=24)
-        setup.add_lead(hours_ago=2, title="Segunda")
-        await world.send_digest.execute()
-        assert len(world.email_sender.sent) == 2
-        second = world.email_sender.sent[1]
-        assert "Segunda" in second.text
-        assert "Primera" not in second.text
-
     async def test_caps_the_list_and_says_how_many_more(self, world: World, setup: Setup) -> None:
         for i in range(MAX_LEADS_IN_DIGEST + 2):
-            setup.add_lead(hours_ago=1 + i / 100, title=f"Solicitud {i}")
+            setup.add_lead(hours_ago=3 + i / 100, title=f"Solicitud {i}")
 
-        await world.send_digest.execute()
+        await run_digest(world)
 
         (message,) = world.email_sender.sent
         assert f"Han llegado {MAX_LEADS_IN_DIGEST + 2} solicitudes nuevas" in message.text
         assert "Y 2 más en el listado" in message.text
         assert message.text.count("/proyectos/") == MAX_LEADS_IN_DIGEST
-
-    async def test_a_failed_delivery_does_not_block_others_and_is_retried_next_time(
-        self, world: World, setup: Setup
-    ) -> None:
-        other_category = world.add_category(slug="fontaneria", name_es="Fontaneria")
-        other_user = world.add_user(email=_email("otra@example.com"), firebase_uid="uid-2")
-        _add_subscriber(world, user_id=other_user.id, category_ids={other_category.id})
-        setup.add_lead(title="Para el primero")
-        setup.add_lead(category_id=other_category.id, title="Para la segunda")
-        world.email_sender.fail_next = True
-
-        report = await world.send_digest.execute()
-
-        assert (report.sent, report.failed) == (1, 1)
-        failed_id = next(
-            p.id for p in world.professionals.items.values() if p.daily_digest_last_sent_at is None
-        )
-        # No avanzo su "ultimo envio": el siguiente resumen incluira lo que se quedo.
-        report = await world.send_digest.execute()
-        assert (report.sent, report.failed) == (1, 0)
-        retried = world.professionals.items[failed_id]
-        assert retried.daily_digest_last_sent_at == world.clock.now()
 
     async def test_skips_rejected_professionals_and_those_without_trades(
         self, world: World, setup: Setup
@@ -204,20 +300,9 @@ class TestSending:
         bare_user = world.add_user(email=_email("sin@example.com"), firebase_uid="uid-s")
         _add_subscriber(world, user_id=bare_user.id, category_ids=set())
 
-        await world.send_digest.execute()
+        await run_digest(world)
 
         assert [m.to.value for m in world.email_sender.sent] == ["pro@example.com"]
-
-    async def test_without_a_configured_sender_it_does_nothing(
-        self, world: World, setup: Setup
-    ) -> None:
-        setup.add_lead()
-        world.send_digest.sender = None
-
-        report = await world.send_digest.execute()
-
-        assert (report.sent, report.skipped, report.failed) == (0, 0, 0)
-        assert setup.stored().daily_digest_last_sent_at is None
 
 
 class TestUnsubscribe:
@@ -225,7 +310,7 @@ class TestUnsubscribe:
         self, world: World, setup: Setup
     ) -> None:
         setup.add_lead(title="Hoy")
-        await world.send_digest.execute()
+        await run_digest(world)
         assert len(world.email_sender.sent) == 1
 
         # Se da de baja con el enlace del correo, sin sesion.
@@ -234,9 +319,9 @@ class TestUnsubscribe:
         # Al dia siguiente hay solicitudes nuevas, pero ya no recibe nada.
         world.clock.advance(hours=24)
         setup.add_lead(hours_ago=2, title="Manana")
-        report = await world.send_digest.execute()
+        report = await run_digest(world)
 
-        assert report.sent == 0
+        assert report.queued == 0
         assert len(world.email_sender.sent) == 1
         assert setup.stored().daily_digest_enabled is False
 

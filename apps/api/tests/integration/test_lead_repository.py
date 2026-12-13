@@ -401,22 +401,22 @@ class TestServiceFilter:
 class TestDigestWindow:
     """Filtros del resumen diario: ventana de fechas y solo solicitudes abiertas."""
 
-    async def test_created_window_is_exclusive_at_the_start_and_inclusive_at_the_end(
+    async def test_created_window_includes_the_start_and_excludes_the_end(
         self, session: AsyncSession, carpentry: Category
     ) -> None:
         start = NOW
         end = NOW + timedelta(hours=24)
+        await store_lead(session, carpentry, created_at=start - timedelta(seconds=1))
         edge_start = await store_lead(session, carpentry, created_at=start)
         inside = await store_lead(session, carpentry, created_at=start + timedelta(hours=1))
         edge_end = await store_lead(session, carpentry, created_at=end)
-        await store_lead(session, carpentry, created_at=end + timedelta(seconds=1))
         repo = SqlAlchemyLeadRepository(session)
-        filters = LeadSearchFilters(created_after=start, created_until=end)
+        filters = LeadSearchFilters(created_from=start, created_before=end)
 
         found = {row.lead.id for row in await repo.search(filters)}
 
-        assert found == {inside.id, edge_end.id}
-        assert edge_start.id not in found
+        assert found == {edge_start.id, inside.id}
+        assert edge_end.id not in found
         assert await repo.count(filters) == 2
 
     async def test_open_only_leaves_out_exhausted_requests(

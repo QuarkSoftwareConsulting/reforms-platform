@@ -350,7 +350,7 @@ class RequestContainer:
             categories=self.categories,
             clock=self.infra.clock,
             uow=self.uow,
-            sender=self.infra.email_sender,
+            outbox=self.email_outbox,
             templates=self.infra.email_templates,
             tokens=create_unsubscribe_tokens(self.infra.settings),
             web_url=self.infra.settings.public_web_url,
