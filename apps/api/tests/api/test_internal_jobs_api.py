@@ -13,7 +13,7 @@ from app.domain.models import Category
 from app.domain.value_objects import Email
 from app.infrastructure.adapters.clock import Uuid4Generator
 from app.infrastructure.adapters.db.repositories import SqlAlchemyOutboundEmailRepository
-from tests.api.test_lead_lifecycle import create_profile, publish_lead
+from tests.api.test_lead_lifecycle import CLIENT_EMAIL, create_profile, pay, publish_lead
 from tests.fakes import FakeClock, FakeEmailSender
 
 pytestmark = pytest.mark.integration
@@ -133,3 +133,38 @@ class TestSendClientNotices:
 
         assert response.status_code == 200
         assert response.json() == {"queued": 0, "skipped": 0, "failed": 0}
+
+    async def test_summary_and_individual_notice_use_the_same_delivery_job(
+        self,
+        api: AsyncClient,
+        api_settings: Settings,
+        fake_clock: FakeClock,
+        carpentry_category: Category,
+        pro_auth: dict[str, str],
+        fake_email_sender: FakeEmailSender,
+    ) -> None:
+        api_settings.cron_token = TOKEN
+        headers = {"X-Cron-Token": TOKEN}
+        early = await publish_lead(api, carpentry_category, title="Reparar la cocina")
+        late = await publish_lead(api, carpentry_category, title="Reparar el dormitorio")
+        await create_profile(api, carpentry_category, pro_auth)
+
+        bought = await api.post(f"/leads/{early['id']}/purchase", headers=pro_auth)
+        assert bought.status_code in (200, 201), bought.text
+        await pay(api, bought.json()["purchase_id"], event_id="evt_early")
+        assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 0
+
+        fake_clock.advance(hours=24, minutes=15)
+        bought = await api.post(f"/leads/{late['id']}/purchase", headers=pro_auth)
+        assert bought.status_code in (200, 201), bought.text
+        await pay(api, bought.json()["purchase_id"], event_id="evt_late")
+        assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 1
+
+        response = await api.post(self.URL, headers=headers)
+        assert response.json() == {"queued": 1, "skipped": 0, "failed": 0}
+        assert (await api.post(SEND_URL, headers=headers)).json()["sent"] == 1
+        individual, summary = fake_email_sender.sent
+        assert individual.to == summary.to == Email(CLIENT_EMAIL)
+        assert "Reparar el dormitorio" in individual.text
+        assert "Reparar la cocina" in summary.text
+        assert (await api.post(self.URL, headers=headers)).json()["queued"] == 0

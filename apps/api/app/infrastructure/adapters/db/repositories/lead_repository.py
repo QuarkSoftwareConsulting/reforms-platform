@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, String, case, cast, exists, func, or_, select
+from sqlalchemy import Select, String, case, cast, exists, func, literal, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -20,6 +20,7 @@ from app.application.ports import (
 )
 from app.domain.exceptions import LeadNotFoundError
 from app.domain.models import EXPLORER_STATUSES, Lead, LeadSource, LeadStatus, PurchaseStatus
+from app.domain.models.lead import CLIENT_NOTICE_DELAY
 from app.domain.value_objects import Money
 from app.infrastructure.adapters.db.aggregates import daily_counts
 from app.infrastructure.adapters.db.mappers import apply_lead, lead_to_domain, to_geography
@@ -257,14 +258,15 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
     async def list_awaiting_client_notice(
         self,
         *,
-        published_from: datetime,
         published_until: datetime,
         notice_kind: str,
         limit: int,
-    ) -> list[UUID]:
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[tuple[datetime, UUID]]:
         paid = exists().where(
             LeadPurchaseRow.lead_id == LeadRow.id,
             LeadPurchaseRow.status == PurchaseStatus.PAID,
+            LeadPurchaseRow.paid_at - LeadRow.published_at < CLIENT_NOTICE_DELAY,
         )
         # La clave del aviso es el id del lead en texto (`str(UUID)`), igual que el
         # `uuid::text` de Postgres: minusculas y con guiones.
@@ -273,9 +275,8 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
             OutboundEmailRow.business_key == cast(LeadRow.id, String),
         )
         stmt = (
-            select(LeadRow.id)
+            select(LeadRow.published_at, LeadRow.id)
             .where(
-                LeadRow.published_at >= published_from,
                 LeadRow.published_at <= published_until,
                 LeadRow.client_email.is_not(None),
                 paid,
@@ -284,7 +285,17 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
             .order_by(LeadRow.published_at, LeadRow.id)
             .limit(limit)
         )
-        return list((await self._session.execute(stmt)).scalars().all())
+        if after is not None:
+            published_at, lead_id = after
+            stmt = stmt.where(
+                tuple_(LeadRow.published_at, LeadRow.id)
+                > tuple_(literal(published_at), literal(lead_id))
+            )
+        return [
+            (published_at, lead_id)
+            for published_at, lead_id in (await self._session.execute(stmt)).tuples()
+            if published_at is not None
+        ]
 
     async def open_prices(self) -> list[OpenLeadPrice]:
         stmt = (

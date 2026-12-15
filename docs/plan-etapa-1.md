@@ -331,17 +331,14 @@ Pendiente:
   través de la cola de correos, enlace de baja sin sesión con token firmado y cabecera
   `List-Unsubscribe` de baja en un clic. Ver el README. Pendiente: que el planificador
   externo lo llame cada día a las 12:00 en la zona `Europe/Madrid`.
-- Correo al cliente con los profesionales que compraron: al llegar a 5 compras o a las
-  24 h con los que haya.
-- Hecho (2026-12-13, #82): al pagarse la última plaza (Stripe o saldo) se encola el correo
-  al cliente en la misma transacción (`NotifyClientLeadCompleted`, clave única por lead,
-  D7). Lista razón social, tipo y móvil de cada profesional (D9); una compra reembolsada
-  ocupa plaza pero no aparece (D8). Un lead sin email no encola nada.
-- Hecho (2026-12-13, #83): job horario `send_client_notices` (también
-  `POST /internal/jobs/send-client-notices`) que, a las 24 h de publicarse, encola el mismo
-  correo con los profesionales que haya, si hay al menos una compra pagada. Comparte la
-  clave única con #82: nunca salen dos correos al cliente. Pendiente: que el planificador
-  externo lo llame cada hora.
+- Correo al cliente por cada compra pagada a partir de las 24 h (#82). Stripe y saldo
+  encolan el aviso individual en la misma transacción que confirma el pago. La cola lo
+  deduplica por id de compra.
+- Resumen de las primeras 24 h (#83). El job horario `send_client_notices` selecciona
+  las compras pagadas antes del corte; encola un resumen por solicitud si hay alguna.
+  Una compra reembolsada ocupa plaza pero se omite del resumen. Ambos correos incluyen
+  razón social, tipo y móvil, y se entregan mediante `send-notifications`. Pendiente:
+  que el planificador externo llame cada hora a `POST /internal/jobs/send-client-notices`.
 - Botón de WhatsApp tras la compra y "generar factura".
 - Hecho (2026-12-13, #78): cola de correos (`outbound_emails`) y job `send_notifications`
   (también `POST /internal/jobs/send-notifications`). Quien avisa encola con

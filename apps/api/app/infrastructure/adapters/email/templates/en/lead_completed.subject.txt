@@ -1,1 +1,1 @@
-These are the professionals who will contact you
+{% if individual %}A professional has bought your request{% else %}The professionals who will contact you{% endif %}

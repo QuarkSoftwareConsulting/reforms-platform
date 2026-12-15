@@ -1,9 +1,4 @@
-"""Correo al cliente con los profesionales que compraron su solicitud.
-
-Issue #82: al ocuparse la ultima plaza, por los dos caminos que marcan una compra como
-pagada (el webhook de la pasarela y la compra cubierta con saldo). Issue #83: a las 24 h
-de publicarse, con los que haya, desde el job horario.
-"""
+"""Resumen del primer dia y avisos individuales por las compras posteriores."""
 
 from datetime import timedelta
 from uuid import UUID
@@ -11,7 +6,10 @@ from uuid import UUID
 import pytest
 
 from app.application.ports import PaymentEventType
-from app.application.use_cases.lead_completed_notice import OUTBOX_KIND
+from app.application.use_cases.lead_completed_notice import (
+    INDIVIDUAL_OUTBOX_KIND,
+    OUTBOX_KIND,
+)
 from app.domain.models import (
     Category,
     Lead,
@@ -70,18 +68,21 @@ async def _fill_all_but_one(world: World, lead: Lead, category: Category) -> lis
     ]
 
 
-def _notices(world: World) -> list[OutboundEmail]:
-    return [e for e in world.outbound_emails.items.values() if e.kind == OUTBOX_KIND]
+def _notices(world: World, kind: str = OUTBOX_KIND) -> list[OutboundEmail]:
+    return [e for e in world.outbound_emails.items.values() if e.kind == kind]
 
 
-class TestEnqueuedWhenTheLastSlotIsPaid:
-    async def test_paying_the_fifth_by_card_enqueues_one_email_to_the_client(
+class TestPurchaseNotices:
+    async def test_all_slots_sold_before_cutoff_wait_for_the_summary(
         self, world: World, lead: Lead, carpentry: Category
     ) -> None:
         await _fill_all_but_one(world, lead, carpentry)
         assert _notices(world) == [], "con plazas libres no se avisa al cliente"
 
         await _pay(world, lead, _professional(world, carpentry, 5), "evt_5")
+        assert not world.outbound_emails.items
+        world.clock.set(lead.published_at + timedelta(hours=24))
+        await world.send_client_notices.execute()
 
         [notice] = _notices(world)
         assert notice.business_key == str(lead.id)
@@ -92,17 +93,19 @@ class TestEnqueuedWhenTheLastSlotIsPaid:
             assert f"Reformas Numero {index} SL" in (notice.html_body or "")
         assert "Empresa" in notice.text_body
 
-    async def test_paying_the_fifth_with_credit_enqueues_the_email(
+    async def test_first_purchase_at_cutoff_with_credit_enqueues_an_individual_notice(
         self, world: World, lead: Lead, carpentry: Category
     ) -> None:
-        await _fill_all_but_one(world, lead, carpentry)
+        world.clock.set(lead.published_at + timedelta(hours=24))
         buyer = _professional(world, carpentry, 5, balance_cents=10_000)
 
         result = await world.start_purchase.execute(lead_id=lead.id, professional_id=buyer.id)
 
         assert world.purchases.items[result.purchase_id].status is PurchaseStatus.PAID
-        [notice] = _notices(world)
+        [notice] = _notices(world, INDIVIDUAL_OUTBOX_KIND)
+        assert notice.business_key == str(result.purchase_id)
         assert "Reformas Numero 5 SL" in notice.text_body
+        assert (await world.send_client_notices.execute()).queued == 0
 
     async def test_each_professional_shows_legal_name_type_and_mobile(
         self, world: World, lead: Lead, carpentry: Category
@@ -117,6 +120,8 @@ class TestEnqueuedWhenTheLastSlotIsPaid:
         for index, kind in enumerate(types, start=1):
             pro = _professional(world, carpentry, index, professional_type=kind)
             await _pay(world, lead, pro, f"evt_{index}")
+        world.clock.set(lead.published_at + timedelta(hours=24))
+        await world.send_client_notices.execute()
 
         [notice] = _notices(world)
         lines = notice.text_body.splitlines()
@@ -138,6 +143,8 @@ class TestRefundedPurchases:
         )
 
         await _pay(world, lead, _professional(world, carpentry, 5), "evt_5")
+        world.clock.set(lead.published_at + timedelta(hours=24))
+        await world.send_client_notices.execute()
 
         [notice] = _notices(world)
         assert "Reformas Numero 1 SL" not in notice.text_body
@@ -151,7 +158,7 @@ class TestNoDuplicates:
     async def test_a_replayed_webhook_does_not_enqueue_a_second_email(
         self, world: World, lead: Lead, carpentry: Category
     ) -> None:
-        await _fill_all_but_one(world, lead, carpentry)
+        world.clock.set(lead.published_at + timedelta(hours=36))
         pro = _professional(world, carpentry, 5)
         reservation = await world.start_purchase.execute(lead_id=lead.id, professional_id=pro.id)
         payload = _event("evt_5", PaymentEventType.CHECKOUT_COMPLETED, reservation.purchase_id)
@@ -165,7 +172,7 @@ class TestNoDuplicates:
             signature=VALID_SIGNATURE,
         )
 
-        assert len(_notices(world)) == 1
+        assert len(_notices(world, INDIVIDUAL_OUTBOX_KIND)) == 1
 
 
 class TestLeadWithoutEmail:
@@ -177,12 +184,13 @@ class TestLeadWithoutEmail:
         )
         world.leads.items[item.id] = item
         await _fill_all_but_one(world, item, carpentry)
+        world.clock.set(item.published_at + timedelta(hours=25))
 
         purchase_id = await _pay(world, item, _professional(world, carpentry, 5), "evt_5")
 
         assert world.purchases.items[purchase_id].status is PurchaseStatus.PAID
         assert item.purchases_count == SLOTS
-        assert _notices(world) == []
+        assert not world.outbound_emails.items
 
 
 class TestNoticeAfter24Hours:
@@ -219,7 +227,6 @@ class TestNoticeAfter24Hours:
         assert "Reformas Numero 2 SL" in notice.text_body
         assert "+34600000002" in notice.text_body
         assert "24 horas" in notice.text_body
-        assert "Ya están cubiertas" not in notice.text_body
 
     async def test_not_sent_without_paid_purchases(
         self, world: World, lead: Lead, carpentry: Category
@@ -242,32 +249,42 @@ class TestNoticeAfter24Hours:
         assert report.queued == 0
         assert _notices(world) == []
 
-    async def test_not_sent_again_when_the_full_lead_already_notified(
+    async def test_late_job_keeps_the_summary_separate_from_later_purchases(
         self, world: World, lead: Lead, carpentry: Category
     ) -> None:
-        await self._pay_some(world, lead, carpentry, SLOTS)
-        assert len(_notices(world)) == 1
-        world.clock.set(lead.published_at + timedelta(hours=24))
+        for index, hours in enumerate((8, 10, 24.25, 36, 40), start=1):
+            world.clock.set(lead.published_at + timedelta(hours=hours))
+            purchase_id = await _pay(
+                world, lead, _professional(world, carpentry, index), f"evt_{index}"
+            )
+            if index >= 3:
+                notice = _notices(world, INDIVIDUAL_OUTBOX_KIND)[-1]
+                assert notice.business_key == str(purchase_id)
+                assert f"Reformas Numero {index} SL" in notice.text_body
+                assert notice.text_body.count("Reformas Numero") == 1
+            if index == 3:
+                world.clock.set(lead.published_at + timedelta(hours=24, minutes=30))
+                assert (await world.send_client_notices.execute()).queued == 1
 
-        report = await world.send_client_notices.execute()
+        [summary] = _notices(world)
+        assert "Reformas Numero 1 SL" in summary.text_body
+        assert "Reformas Numero 2 SL" in summary.text_body
+        assert summary.text_body.count("Reformas Numero") == 2
+        assert len(_notices(world, INDIVIDUAL_OUTBOX_KIND)) == 3
+        assert (await world.send_client_notices.execute()).queued == 0
 
-        assert report.queued == 0
-        assert len(_notices(world)) == 1
-
-    async def test_a_purchase_after_the_notice_sends_nothing_new(
+    async def test_drains_multiple_batches_and_recovers_older_summaries(
         self, world: World, lead: Lead, carpentry: Category
     ) -> None:
+        second = make_lead(category_id=carpentry.id)
+        world.leads.items[second.id] = second
         await self._pay_some(world, lead, carpentry, 1)
-        world.clock.set(lead.published_at + timedelta(hours=24))
-        await world.send_client_notices.execute()
+        await _pay(world, second, _professional(world, carpentry, 2), "evt_second")
+        world.send_client_notices.batch_size = 1
+        world.clock.set(lead.published_at + timedelta(days=8))
 
-        for index in range(2, SLOTS + 1):
-            await _pay(world, lead, _professional(world, carpentry, index), f"evt_{index}")
-        await world.send_client_notices.execute()
-
-        [notice] = _notices(world)
-        assert "Reformas Numero 1 SL" in notice.text_body
-        assert "Reformas Numero 2 SL" not in notice.text_body
+        assert (await world.send_client_notices.execute()).queued == 2
+        assert len(_notices(world)) == 2
 
     async def test_running_the_job_twice_enqueues_once(
         self, world: World, lead: Lead, carpentry: Category

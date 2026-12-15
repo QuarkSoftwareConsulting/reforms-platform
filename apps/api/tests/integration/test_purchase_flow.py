@@ -23,7 +23,7 @@ from app.application.use_cases import (
     CreditLedgerService,
     EmailOutbox,
     HandlePaymentEvent,
-    NotifyClientLeadCompleted,
+    NotifyClientOfPurchase,
     StartLeadPurchase,
 )
 from app.domain.exceptions import LeadCapReachedError
@@ -71,8 +71,8 @@ def credit_service(session: AsyncSession) -> CreditLedgerService:
     )
 
 
-def lead_completed_notice(session: AsyncSession, clock: FakeClock) -> NotifyClientLeadCompleted:
-    return NotifyClientLeadCompleted(
+def purchase_notice(session: AsyncSession, clock: FakeClock) -> NotifyClientOfPurchase:
+    return NotifyClientOfPurchase(
         purchases=SqlAlchemyPurchaseRepository(session),
         professionals=SqlAlchemyProfessionalRepository(session),
         outbox=EmailOutbox(
@@ -123,7 +123,7 @@ def purchase_use_case(
         # UUID reales: dos casos de uso en conexiones paralelas no deben repetir ids.
         ids=Uuid4Generator(),
         uow=SqlAlchemyUnitOfWork(session),
-        lead_completed=lead_completed_notice(session, clock),
+        purchase_notice=purchase_notice(session, clock),
         web_base_url=WEB_URL,
         reservation_ttl_minutes=30,
     )
@@ -151,7 +151,7 @@ def webhook_use_case(session: AsyncSession, clock: FakeClock, gateway: FakePayme
             credit=credit_service(session),
             clock=clock,
         ),
-        lead_completed=lead_completed_notice(session, clock),
+        purchase_notice=purchase_notice(session, clock),
     )
 
 

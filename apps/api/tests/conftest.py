@@ -59,7 +59,7 @@ from app.application.use_cases import (
     ListMyPurchases,
     ListUserRoleEvents,
     MarkPurchaseForReview,
-    NotifyClientLeadCompleted,
+    NotifyClientOfPurchase,
     OpenBillingPortal,
     OriginLimit,
     RejectProfessional,
@@ -340,7 +340,7 @@ class World:
         )
         self.outbound_emails.uow = self.uow
         self.email_outbox = EmailOutbox(emails=self.outbound_emails, clock=self.clock, ids=self.ids)
-        lead_completed = NotifyClientLeadCompleted(
+        purchase_notice = NotifyClientOfPurchase(
             purchases=self.purchases,
             professionals=self.professionals,
             outbox=self.email_outbox,
@@ -348,7 +348,7 @@ class World:
         )
         self.leads.outbox_index = self.outbound_emails
         self.send_client_notices = SendClientLeadNotices(
-            leads=self.leads, notifier=lead_completed, clock=self.clock, uow=self.uow
+            leads=self.leads, notifier=purchase_notice, clock=self.clock, uow=self.uow
         )
         self.start_purchase = StartLeadPurchase(
             leads=self.leads,
@@ -361,7 +361,7 @@ class World:
             clock=self.clock,
             ids=self.ids,
             uow=self.uow,
-            lead_completed=lead_completed,
+            purchase_notice=purchase_notice,
             web_base_url=WEB_URL,
             reservation_ttl_minutes=30,
         )
@@ -383,7 +383,7 @@ class World:
             chargebacks=ApplyChargeback(
                 accounts=self.accounts, ledger=self.ledger, credit=self.credit, clock=self.clock
             ),
-            lead_completed=lead_completed,
+            purchase_notice=purchase_notice,
         )
         self.my_purchases = ListMyPurchases(
             purchases=self.purchases,
