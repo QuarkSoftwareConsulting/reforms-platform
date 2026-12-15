@@ -1,11 +1,11 @@
 {% extends "en/_base.html" %}
 {% from "en/_professional_labels.txt" import PROFESSIONAL_TYPES -%}
-{% block title %}The professionals who will contact you{% endblock %}
-{% block preheader %}{% if complete %}All the places on your request have been taken.{% else %}These are the professionals who have bought your request so far.{% endif %}{% endblock %}
-{% block heading %}The professionals who will contact you{% endblock %}
+{% block title %}{% if individual %}A professional has bought your request{% else %}The professionals who will contact you{% endif %}{% endblock %}
+{% block preheader %}{% if individual %}A professional has bought your request{% else %}The professionals who will contact you{% endif %}{% endblock %}
+{% block heading %}{% if individual %}A professional has bought your request{% else %}The professionals who will contact you{% endif %}{% endblock %}
 {% block content %}
 <p style="margin:0 0 14px;">Hello, {{ client_first_name }}.</p>
-<p style="margin:0 0 20px;">{% if complete %}All the places on your request “{{ lead_title }}” have been taken. These are the professionals who have your details and will contact you:{% else %}It has been 24 hours since you published your request “{{ lead_title }}”. These are the professionals who have bought it so far and will contact you:{% endif %}</p>
+<p style="margin:0 0 20px;">{% if individual %}A professional has bought your request “{{ lead_title }}”. Here are their details:{% else %}These are the professionals who bought your request “{{ lead_title }}” in the first 24 hours:{% endif %}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e6e9ee;border-radius:10px;">
   {% for pro in professionals %}
   <tr>

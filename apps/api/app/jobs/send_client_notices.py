@@ -1,9 +1,7 @@
-"""Job horario: encola el correo al cliente de las solicitudes que cumplen 24 h (issue #83).
+"""Encola los resumenes de compras pagadas durante las primeras 24 h (issue #83).
 
-Avisa con los profesionales que hayan comprado hasta ese momento, si hay al menos uno y
-el cliente aun no recibio el aviso de plazas completas (#82). Se programa **cada hora**:
-el aviso sale como mucho una hora tarde. Es seguro repetirlo: el aviso de cada lead tiene
-una clave unica en la cola de correos. Lo entrega `send_notifications`.
+Se programa cada hora. La clave de cada solicitud evita duplicar el resumen si se
+repite el job. El job `send_notifications` entrega los correos de la cola.
 
     uv run python -m app.jobs.send_client_notices
 """

@@ -60,7 +60,7 @@ from app.application.use_cases.handle_payment_event import (
 )
 from app.application.use_cases.lead_completed_notice import (
     ClientNoticeReport,
-    NotifyClientLeadCompleted,
+    NotifyClientOfPurchase,
     SendClientLeadNotices,
 )
 from app.application.use_cases.list_categories import ListCategories
@@ -155,7 +155,7 @@ __all__ = [
     "ListMyPurchases",
     "ListUserRoleEvents",
     "MarkPurchaseForReview",
-    "NotifyClientLeadCompleted",
+    "NotifyClientOfPurchase",
     "OpenBillingPortal",
     "OriginLimit",
     "PasswordResetRequest",

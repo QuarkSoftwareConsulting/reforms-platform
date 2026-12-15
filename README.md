@@ -331,20 +331,20 @@ cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/dail
 En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin
 ellas el API no arranca.
 
-**Correo al cliente con los profesionales que compraron.** Sale una sola vez por solicitud
-(clave única `lead_completed` + id del lead en la cola de correos), por el primero de dos
-caminos:
+**Correos al cliente con los profesionales que compraron.**
 
-- Al pagarse la última plaza (webhook o saldo), en la misma transacción que el pago (#82).
-- A las 24 h de publicarse, con los que haya, si hay al menos una compra pagada (#83). Una
-  compra posterior a ese correo no genera otro. Se programa **cada hora**:
-  `POST /api/v1/internal/jobs/send-client-notices` con `X-Cron-Token`; responde
-  `200 {"queued": N, "skipped": N, "failed": N}`. O sin HTTP:
-  `cd apps/api && uv run python -m app.jobs.send_client_notices`. Mira 7 días atrás: cubre
-  una caída del planificador sin escribir, al desplegar, a clientes de solicitudes antiguas.
+- Al cumplirse las primeras 24 h se encola un resumen con las compras pagadas antes del
+  corte, si hay alguna (#83). Se programa **cada hora** mediante
+  `POST /api/v1/internal/jobs/send-client-notices` con `X-Cron-Token`, que devuelve
+  `200 {"queued": N, "skipped": N, "failed": N}`. También se puede ejecutar
+  `cd apps/api && uv run python -m app.jobs.send_client_notices`.
+- Cada pago confirmado a partir de las 24 h, por Stripe o con saldo, encola un aviso
+  individual dentro de la misma transacción que confirma la compra (#82).
 
-Las compras reembolsadas ocupan plaza pero no salen en el correo, y una solicitud sin email
-(anterior a #77) no recibe nada. Lo entrega el job de `send-notifications` (abajo).
+La cola deduplica el resumen por id de solicitud y cada aviso posterior por id de compra.
+El resumen omite las compras que ya constan como reembolsadas al prepararlo. Las
+solicitudes sin email no generan avisos. El job `send-notifications` entrega ambos tipos
+de correo.
 
 **Programar la entrega de correos.** Los avisos (resumen diario, correo al cliente…) no se
 envían en la petición que los provoca: se guardan en la tabla `outbound_emails` dentro de

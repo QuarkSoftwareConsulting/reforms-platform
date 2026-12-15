@@ -215,15 +215,15 @@ class LeadRepositoryPort(ABC):
     async def list_awaiting_client_notice(
         self,
         *,
-        published_from: datetime,
         published_until: datetime,
         notice_kind: str,
         limit: int,
-    ) -> list[UUID]:
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[tuple[datetime, UUID]]:
         """Leads que esperan el aviso al cliente de las 24 h (issue #83), los mas viejos antes.
 
-        Publicados en `[published_from, published_until]`, con email del cliente, con al
-        menos una compra pagada y sin un correo `notice_kind` con su id en la cola.
+        Publicados hasta `published_until`, con email, una compra pagada en sus primeras
+        24 h y sin resumen en la cola. `after` es el cursor (publicacion, id).
         """
 
 
@@ -288,6 +288,12 @@ class PurchaseRepositoryPort(ABC):
     async def list_for_lead(
         self, lead_id: UUID, *, limit: int = 100, offset: int = 0
     ) -> list[Purchase]: ...
+
+    @abstractmethod
+    async def list_paid_for_lead_before(
+        self, lead_id: UUID, *, paid_before: datetime
+    ) -> list[Purchase]:
+        """Compras pagadas antes del corte, ordenadas por fecha de pago e id."""
 
     @abstractmethod
     async def paid_metrics(self) -> PaidPurchaseMetrics: ...

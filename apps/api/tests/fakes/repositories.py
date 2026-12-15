@@ -296,29 +296,33 @@ class InMemoryLeadRepository(LeadRepositoryPort):
     async def list_awaiting_client_notice(
         self,
         *,
-        published_from: datetime,
         published_until: datetime,
         notice_kind: str,
         limit: int,
-    ) -> list[UUID]:
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[tuple[datetime, UUID]]:
         await _round_trip()
         purchases: dict[UUID, Purchase] = getattr(self.purchase_index, "items", {})
         emails = self.outbox_index.items.values() if self.outbox_index is not None else ()
         noticed = {e.business_key for e in emails if e.kind == notice_kind}
-        paid = {p.lead_id for p in purchases.values() if p.status is PurchaseStatus.PAID}
-        rows = sorted(
-            (
-                lead
-                for lead in self.items.values()
-                if lead.published_at is not None
-                and published_from <= lead.published_at <= published_until
-                and lead.contact.email is not None
-                and lead.id in paid
-                and str(lead.id) not in noticed
-            ),
-            key=lambda lead: (lead.published_at, str(lead.id)),
-        )
-        return [lead.id for lead in rows[:limit]]
+        rows: list[tuple[datetime, UUID]] = []
+        for lead in self.items.values():
+            published_at = lead.published_at
+            cutoff = lead.client_notice_cutoff
+            if published_at is None or cutoff is None or published_at > published_until:
+                continue
+            cursor = (published_at, lead.id)
+            if (after is not None and cursor <= after) or str(lead.id) in noticed:
+                continue
+            if lead.contact.email is not None and any(
+                p.lead_id == lead.id
+                and p.status is PurchaseStatus.PAID
+                and p.paid_at is not None
+                and p.paid_at < cutoff
+                for p in purchases.values()
+            ):
+                rows.append(cursor)
+        return sorted(rows)[:limit]
 
     async def daily_created(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         await _round_trip()
@@ -463,6 +467,22 @@ class InMemoryPurchaseRepository(PurchaseRepositoryPort):
             reverse=True,
         )
         return rows[offset : offset + limit]
+
+    async def list_paid_for_lead_before(
+        self, lead_id: UUID, *, paid_before: datetime
+    ) -> list[Purchase]:
+        await _round_trip()
+        return sorted(
+            (
+                p
+                for p in self.items.values()
+                if p.lead_id == lead_id
+                and p.status is PurchaseStatus.PAID
+                and p.paid_at is not None
+                and p.paid_at < paid_before
+            ),
+            key=lambda p: (p.paid_at or p.created_at, p.id),
+        )
 
     async def daily_paid(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         await _round_trip()

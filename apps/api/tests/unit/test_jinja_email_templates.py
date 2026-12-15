@@ -113,7 +113,7 @@ def test_lead_completed_escapes_client_data_in_html_and_labels_the_type() -> Non
     context = {
         "client_first_name": "Ana",
         "lead_title": "Cocina <b>nueva</b> & bano",
-        "complete": True,
+        "individual": False,
         "professionals": [
             {"name": "Reformas O'Neil & Hijos", "type": "self_employed", "phone": "+34600111222"},
             {"name": "Sin tipo", "type": "", "phone": "+34600333444"},
@@ -130,20 +130,21 @@ def test_lead_completed_escapes_client_data_in_html_and_labels_the_type() -> Non
         assert "\n" not in email.subject
 
 
-def test_lead_completed_explains_a_partial_notice_after_24_hours() -> None:
+def test_lead_completed_explains_which_notice_was_sent() -> None:
     context = {
         "client_first_name": "Ana",
         "lead_title": "Cocina",
         "professionals": [{"name": "Reformas Ana", "type": "company", "phone": "+34600111222"}],
     }
-    for locale, partial, full in (
-        ("es", "24 horas", "Ya están cubiertas"),
-        ("en", "24 hours", "have been taken"),
+    for locale, first_day, purchase in (
+        ("es", "primeras 24 horas", "Un profesional ha comprado"),
+        ("en", "first 24 hours", "A professional has bought"),
     ):
-        complete = TEMPLATES.render("lead_completed", locale, {**context, "complete": True})
-        partial_email = TEMPLATES.render("lead_completed", locale, {**context, "complete": False})
-        assert full in complete.text
-        assert partial not in complete.text
-        assert partial in partial_email.text
-        assert partial in partial_email.html
-        assert full not in partial_email.text
+        summary = TEMPLATES.render("lead_completed", locale, {**context, "individual": False})
+        individual = TEMPLATES.render("lead_completed", locale, {**context, "individual": True})
+        assert first_day in summary.text
+        assert first_day in summary.html
+        assert purchase in individual.subject
+        assert purchase in individual.text
+        assert purchase in individual.html
+        assert first_day not in individual.text

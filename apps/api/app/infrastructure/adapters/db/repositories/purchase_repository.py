@@ -201,6 +201,20 @@ class SqlAlchemyPurchaseRepository(PurchaseRepositoryPort):
             revenue_by_currency={currency: int(amount) for currency, amount in revenue_rows},
         )
 
+    async def list_paid_for_lead_before(
+        self, lead_id: UUID, *, paid_before: datetime
+    ) -> list[Purchase]:
+        stmt = (
+            select(LeadPurchaseRow)
+            .where(
+                LeadPurchaseRow.lead_id == lead_id,
+                LeadPurchaseRow.status == PurchaseStatus.PAID,
+                LeadPurchaseRow.paid_at < paid_before,
+            )
+            .order_by(LeadPurchaseRow.paid_at, LeadPurchaseRow.id)
+        )
+        return [purchase_to_domain(row) for row in (await self._session.execute(stmt)).scalars()]
+
     async def daily_paid(self, *, start: datetime, end: datetime, tz: str) -> list[DailyCount]:
         return await daily_counts(
             self._session,

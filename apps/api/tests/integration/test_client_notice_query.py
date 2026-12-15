@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -25,7 +25,6 @@ from tests.fakes import FakeClock
 pytestmark = pytest.mark.integration
 
 UNTIL = NOW + timedelta(hours=1)
-FROM = NOW - timedelta(days=7)
 
 
 async def lead_with(
@@ -34,6 +33,7 @@ async def lead_with(
     professional: Professional,
     *,
     status: PurchaseStatus | None = PurchaseStatus.PAID,
+    paid_at: datetime = NOW,
     **kwargs: object,
 ) -> UUID:
     lead = await SqlAlchemyLeadRepository(session).add(
@@ -41,28 +41,35 @@ async def lead_with(
     )
     if status is not None:
         await SqlAlchemyPurchaseRepository(session).add(
-            make_purchase(lead_id=lead.id, professional_id=professional.id, status=status)
+            make_purchase(
+                lead_id=lead.id, professional_id=professional.id, status=status, paid_at=paid_at
+            )
         )
     await session.commit()
     return lead.id
 
 
 async def awaiting(session: AsyncSession) -> list[UUID]:
-    return await SqlAlchemyLeadRepository(session).list_awaiting_client_notice(
-        published_from=FROM, published_until=UNTIL, notice_kind=OUTBOX_KIND, limit=50
-    )
+    return [
+        lead_id
+        for _, lead_id in await SqlAlchemyLeadRepository(session).list_awaiting_client_notice(
+            published_until=UNTIL, notice_kind=OUTBOX_KIND, limit=50
+        )
+    ]
 
 
 async def test_lists_only_leads_that_still_await_the_notice(
     session: AsyncSession, carpentry: Category, madrid_carpenter: Professional
 ) -> None:
     due = await lead_with(session, carpentry, madrid_carpenter)
-    on_the_edge = await lead_with(session, carpentry, madrid_carpenter, published_at=UNTIL)
+    on_the_edge = await lead_with(
+        session, carpentry, madrid_carpenter, published_at=UNTIL, paid_at=UNTIL
+    )
     too_recent = await lead_with(
         session, carpentry, madrid_carpenter, published_at=UNTIL + timedelta(seconds=1)
     )
-    too_old = await lead_with(
-        session, carpentry, madrid_carpenter, published_at=FROM - timedelta(seconds=1)
+    at_cutoff = await lead_with(
+        session, carpentry, madrid_carpenter, paid_at=NOW + timedelta(hours=24)
     )
     refunded_only = await lead_with(
         session, carpentry, madrid_carpenter, status=PurchaseStatus.REFUNDED
@@ -97,7 +104,7 @@ async def test_lists_only_leads_that_still_await_the_notice(
 
     assert due in found
     assert on_the_edge in found
-    for excluded in (too_recent, too_old, refunded_only, no_purchase, no_email, noticed):
+    for excluded in (too_recent, at_cutoff, refunded_only, no_purchase, no_email, noticed):
         assert excluded not in found
 
 
@@ -107,10 +114,32 @@ async def test_respects_the_limit_oldest_first(
     older = await lead_with(
         session, carpentry, madrid_carpenter, published_at=NOW - timedelta(hours=2)
     )
-    await lead_with(session, carpentry, madrid_carpenter, published_at=NOW)
+    newer = await lead_with(session, carpentry, madrid_carpenter, published_at=NOW)
+    repo = SqlAlchemyLeadRepository(session)
 
-    found = await SqlAlchemyLeadRepository(session).list_awaiting_client_notice(
-        published_from=FROM, published_until=UNTIL, notice_kind=OUTBOX_KIND, limit=1
+    found = await repo.list_awaiting_client_notice(
+        published_until=UNTIL, notice_kind=OUTBOX_KIND, limit=1
     )
+    assert found == [(NOW - timedelta(hours=2), older)]
+    assert await repo.list_awaiting_client_notice(
+        published_until=UNTIL, notice_kind=OUTBOX_KIND, limit=1, after=found[0]
+    ) == [(NOW, newer)]
 
-    assert found == [older]
+
+async def test_summary_keeps_paid_purchase_behind_closed_reservations(
+    session: AsyncSession, carpentry: Category, madrid_carpenter: Professional
+) -> None:
+    lead_id = await lead_with(session, carpentry, madrid_carpenter)
+    repo = SqlAlchemyPurchaseRepository(session)
+    for _ in range(100):
+        await repo.add(
+            make_purchase(
+                lead_id=lead_id,
+                professional_id=madrid_carpenter.id,
+                status=PurchaseStatus.EXPIRED,
+                created_at=NOW + timedelta(hours=1),
+            )
+        )
+
+    [paid] = await repo.list_paid_for_lead_before(lead_id, paid_before=NOW + timedelta(hours=24))
+    assert paid.paid_at == NOW
