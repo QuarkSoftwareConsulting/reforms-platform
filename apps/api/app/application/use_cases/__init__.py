@@ -58,6 +58,11 @@ from app.application.use_cases.handle_payment_event import (
     HandlePaymentEvent,
     PaymentEventOutcome,
 )
+from app.application.use_cases.lead_completed_notice import (
+    ClientNoticeReport,
+    NotifyClientLeadCompleted,
+    SendClientLeadNotices,
+)
 from app.application.use_cases.list_categories import ListCategories
 from app.application.use_cases.list_leads import ListLeads
 from app.application.use_cases.list_my_purchases import ListMyPurchases
@@ -111,6 +116,7 @@ __all__ = [
     "AuthenticateAccessToken",
     "ChangeLeadAvailability",
     "ChangeUserRole",
+    "ClientNoticeReport",
     "CountAdminUsers",
     "CreateCategory",
     "CreateLead",
@@ -149,6 +155,7 @@ __all__ = [
     "ListMyPurchases",
     "ListUserRoleEvents",
     "MarkPurchaseForReview",
+    "NotifyClientLeadCompleted",
     "OpenBillingPortal",
     "OriginLimit",
     "PasswordResetRequest",
@@ -162,6 +169,7 @@ __all__ = [
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
     "RevokeAccessToken",
+    "SendClientLeadNotices",
     "SendDailyDigest",
     "SendEmailVerification",
     "SetLeadPrice",

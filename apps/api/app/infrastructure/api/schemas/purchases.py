@@ -50,6 +50,14 @@ class DailyDigestReportOut(ApiModel):
     failed: int
 
 
+class ClientNoticeReportOut(ApiModel):
+    """Solo contadores: ni leads ni clientes salen por el endpoint interno."""
+
+    queued: int
+    skipped: int
+    failed: int
+
+
 class DeliveredEmailsOut(ApiModel):
     """Solo contadores: ni ids ni destinatarios salen por el endpoint interno."""
 

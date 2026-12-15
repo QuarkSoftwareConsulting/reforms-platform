@@ -59,6 +59,7 @@ from app.application.use_cases import (
     ListMyPurchases,
     ListUserRoleEvents,
     MarkPurchaseForReview,
+    NotifyClientLeadCompleted,
     OpenBillingPortal,
     OriginLimit,
     RejectProfessional,
@@ -69,6 +70,7 @@ from app.application.use_cases import (
     RequestPhotoUpload,
     RequestProfessionalUpload,
     RevokeAccessToken,
+    SendClientLeadNotices,
     SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
@@ -218,6 +220,7 @@ class World:
     unsubscribe_tokens: HmacUnsubscribeTokens = field(init=False)
     unsubscribe_digest: UnsubscribeFromDailyDigest = field(init=False)
     send_digest: SendDailyDigest = field(init=False)
+    send_client_notices: SendClientLeadNotices = field(init=False)
     get_profile: GetProfessionalProfile = field(init=False)
     list_categories: ListCategories = field(init=False)
     lowest_lead_price: GetLowestLeadPrice = field(init=False)
@@ -335,6 +338,18 @@ class World:
             categories=self.categories,
             professionals=self.professionals,
         )
+        self.outbound_emails.uow = self.uow
+        self.email_outbox = EmailOutbox(emails=self.outbound_emails, clock=self.clock, ids=self.ids)
+        lead_completed = NotifyClientLeadCompleted(
+            purchases=self.purchases,
+            professionals=self.professionals,
+            outbox=self.email_outbox,
+            templates=templates,
+        )
+        self.leads.outbox_index = self.outbound_emails
+        self.send_client_notices = SendClientLeadNotices(
+            leads=self.leads, notifier=lead_completed, clock=self.clock, uow=self.uow
+        )
         self.start_purchase = StartLeadPurchase(
             leads=self.leads,
             purchases=self.purchases,
@@ -346,6 +361,7 @@ class World:
             clock=self.clock,
             ids=self.ids,
             uow=self.uow,
+            lead_completed=lead_completed,
             web_base_url=WEB_URL,
             reservation_ttl_minutes=30,
         )
@@ -367,6 +383,7 @@ class World:
             chargebacks=ApplyChargeback(
                 accounts=self.accounts, ledger=self.ledger, credit=self.credit, clock=self.clock
             ),
+            lead_completed=lead_completed,
         )
         self.my_purchases = ListMyPurchases(
             purchases=self.purchases,
@@ -381,8 +398,6 @@ class World:
             uow=self.uow,
             credit=self.credit,
         )
-        self.outbound_emails.uow = self.uow
-        self.email_outbox = EmailOutbox(emails=self.outbound_emails, clock=self.clock, ids=self.ids)
         self.deliver_emails = DeliverPendingEmails(
             emails=self.outbound_emails, sender=self.email_sender, clock=self.clock, uow=self.uow
         )

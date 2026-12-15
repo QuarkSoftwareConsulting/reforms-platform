@@ -37,6 +37,7 @@ from app.application.ports import (
 from app.application.use_cases.apply_chargeback import ApplyChargeback
 from app.application.use_cases.apply_subscription_event import ApplySubscriptionEvent
 from app.application.use_cases.credit_ledger import CreditLedgerService
+from app.application.use_cases.lead_completed_notice import NotifyClientLeadCompleted
 from app.domain.exceptions import LeadNotFoundError, PaymentGatewayError, PurchaseNotFoundError
 from app.domain.models import Lead, ProfessionalAccount, Purchase, PurchaseStatus
 
@@ -64,6 +65,7 @@ class HandlePaymentEvent:
     credit: CreditLedgerService
     subscriptions: ApplySubscriptionEvent
     chargebacks: ApplyChargeback
+    lead_completed: NotifyClientLeadCompleted
 
     async def execute(self, *, payload: bytes, signature: str) -> PaymentEventOutcome:
         event = self.payments.parse_webhook_event(payload, signature)
@@ -200,6 +202,9 @@ class HandlePaymentEvent:
 
         await self.purchases.update(purchase)
         await self.leads.update(lead)
+        # En la misma transaccion que el pago: un reenvio del evento no llega aqui
+        # (`unlocks_contact`) y la clave unica de la cola impide un segundo aviso.
+        await self.lead_completed.execute(lead, purchase)
 
     @staticmethod
     def _holds_its_slot(purchase: Purchase, lead: Lead, now: datetime) -> bool:

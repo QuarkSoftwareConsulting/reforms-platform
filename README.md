@@ -277,6 +277,7 @@ uv run alembic revision --autogenerate -m "..."
 uv run alembic check                        # ¿el esquema y los modelos divergen?
 uv run python -m app.jobs.release_reservations  # libera reservas caducadas (cron)
 uv run python -m app.jobs.send_notifications    # entrega la cola de correos (cron)
+uv run python -m app.jobs.send_client_notices   # aviso al cliente a las 24 h (cron, cada hora)
 ```
 
 Los tests de integración y de API usan la base `db-test` (`:5434`, datos en tmpfs). Si no
@@ -329,6 +330,21 @@ Cada correo lleva el enlace de baja (`/{locale}/baja-resumen?token=…`, sin ses
 cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/daily-digest/unsubscribe`).
 En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin
 ellas el API no arranca.
+
+**Correo al cliente con los profesionales que compraron.** Sale una sola vez por solicitud
+(clave única `lead_completed` + id del lead en la cola de correos), por el primero de dos
+caminos:
+
+- Al pagarse la última plaza (webhook o saldo), en la misma transacción que el pago (#82).
+- A las 24 h de publicarse, con los que haya, si hay al menos una compra pagada (#83). Una
+  compra posterior a ese correo no genera otro. Se programa **cada hora**:
+  `POST /api/v1/internal/jobs/send-client-notices` con `X-Cron-Token`; responde
+  `200 {"queued": N, "skipped": N, "failed": N}`. O sin HTTP:
+  `cd apps/api && uv run python -m app.jobs.send_client_notices`. Mira 7 días atrás: cubre
+  una caída del planificador sin escribir, al desplegar, a clientes de solicitudes antiguas.
+
+Las compras reembolsadas ocupan plaza pero no salen en el correo, y una solicitud sin email
+(anterior a #77) no recibe nada. Lo entrega el job de `send-notifications` (abajo).
 
 **Programar la entrega de correos.** Los avisos (resumen diario, correo al cliente…) no se
 envían en la petición que los provoca: se guardan en la tabla `outbound_emails` dentro de

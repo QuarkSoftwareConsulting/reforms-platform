@@ -76,6 +76,7 @@ from app.application.use_cases import (
     ListMyPurchases,
     ListUserRoleEvents,
     MarkPurchaseForReview,
+    NotifyClientLeadCompleted,
     OpenBillingPortal,
     OriginLimit,
     RejectProfessional,
@@ -86,6 +87,7 @@ from app.application.use_cases import (
     RequestPhotoUpload,
     RequestProfessionalUpload,
     RevokeAccessToken,
+    SendClientLeadNotices,
     SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
@@ -434,6 +436,7 @@ class RequestContainer:
             clock=self.infra.clock,
             ids=self.infra.ids,
             uow=self.uow,
+            lead_completed=self.lead_completed_notice,
             web_base_url=self.infra.settings.public_web_url,
             reservation_ttl_minutes=self.infra.settings.purchase_reservation_ttl_minutes,
             enforce_category_match=self.infra.settings.enforce_category_match,
@@ -611,6 +614,7 @@ class RequestContainer:
                 credit=self.credit,
                 clock=self.infra.clock,
             ),
+            lead_completed=self.lead_completed_notice,
         )
 
     @property
@@ -635,6 +639,24 @@ class RequestContainer:
     @property
     def email_outbox(self) -> EmailOutbox:
         return EmailOutbox(emails=self.outbound_emails, clock=self.infra.clock, ids=self.infra.ids)
+
+    @property
+    def send_client_notices(self) -> SendClientLeadNotices:
+        return SendClientLeadNotices(
+            leads=self.leads,
+            notifier=self.lead_completed_notice,
+            clock=self.infra.clock,
+            uow=self.uow,
+        )
+
+    @property
+    def lead_completed_notice(self) -> NotifyClientLeadCompleted:
+        return NotifyClientLeadCompleted(
+            purchases=self.purchases,
+            professionals=self.professionals,
+            outbox=self.email_outbox,
+            templates=self.infra.email_templates,
+        )
 
     @property
     def deliver_pending_emails(self) -> DeliverPendingEmails:

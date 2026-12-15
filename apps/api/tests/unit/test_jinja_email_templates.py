@@ -107,3 +107,43 @@ def test_daily_digest_escapes_lead_details_in_html_but_not_in_text() -> None:
         assert "&amp;" not in email.text
     text = TEMPLATES.render("daily_digest", "es", context).text
     assert "Piso · Plazo: Lo antes posible\n  Quedan 2 de 3 plazas" in text
+
+
+def test_lead_completed_escapes_client_data_in_html_and_labels_the_type() -> None:
+    context = {
+        "client_first_name": "Ana",
+        "lead_title": "Cocina <b>nueva</b> & bano",
+        "complete": True,
+        "professionals": [
+            {"name": "Reformas O'Neil & Hijos", "type": "self_employed", "phone": "+34600111222"},
+            {"name": "Sin tipo", "type": "", "phone": "+34600333444"},
+        ],
+    }
+    for locale, label in (("es", "Autónomo"), ("en", "Self-employed")):
+        email = TEMPLATES.render("lead_completed", locale, context)
+        assert "Cocina <b>nueva</b> & bano" in email.text
+        assert "<b>nueva</b>" not in email.html
+        assert "&lt;b&gt;nueva&lt;/b&gt;" in email.html
+        assert label in email.text
+        assert label in email.html
+        assert "+34600333444" in email.text
+        assert "\n" not in email.subject
+
+
+def test_lead_completed_explains_a_partial_notice_after_24_hours() -> None:
+    context = {
+        "client_first_name": "Ana",
+        "lead_title": "Cocina",
+        "professionals": [{"name": "Reformas Ana", "type": "company", "phone": "+34600111222"}],
+    }
+    for locale, partial, full in (
+        ("es", "24 horas", "Ya están cubiertas"),
+        ("en", "24 hours", "have been taken"),
+    ):
+        complete = TEMPLATES.render("lead_completed", locale, {**context, "complete": True})
+        partial_email = TEMPLATES.render("lead_completed", locale, {**context, "complete": False})
+        assert full in complete.text
+        assert partial not in complete.text
+        assert partial in partial_email.text
+        assert partial in partial_email.html
+        assert full not in partial_email.text
