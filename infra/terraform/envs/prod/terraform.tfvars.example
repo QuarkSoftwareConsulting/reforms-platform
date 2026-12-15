@@ -1,0 +1,43 @@
+# Copia a terraform.tfvars (no se versiona) y ajusta. Lo que no aparezca toma el valor
+# por defecto de modules/reformahub/variables.tf. Aqui NO van secretos: esos se suben
+# con scripts/set-secrets.sh.
+#
+# Los tamanos son un punto de partida: revisalos antes del primer apply.
+
+project_id = "quark-reformahub-prod"
+region     = "us-east1"
+
+# Primer apply en un proyecto nuevo: false. Tras subir los secretos, true (o borrar).
+deploy_api = false
+
+github_branch = "main"
+
+# Protege BD y Cloud Run contra un destroy accidental
+deletion_protection = true
+
+# Base de datos
+db_tier              = "db-custom-1-3840"
+db_availability_type = "REGIONAL"
+db_backups_enabled   = true
+db_authorized_networks = {}
+
+# Cloud Run
+api_min_instances = 1
+api_max_instances = 4
+api_memory        = "1Gi"
+db_pool_size      = 5
+db_max_overflow   = 2
+
+# Aplicacion
+environment    = "production"
+public_web_url = "https://www.voyareformar.es"
+cors_origins   = ["https://www.voyareformar.es"]
+
+phone_verification_backend = "twilio"
+twilio_verify_service_sid  = "VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+email_backend      = "sendgrid"
+email_from_address = "noreply@voyareformar.es"
+
+# Jobs internos (entrega de correos y liberacion de reservas)
+cron_schedule = "*/10 * * * *"

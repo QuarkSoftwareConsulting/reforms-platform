@@ -296,9 +296,9 @@ bloquee el lead para siempre; lo limpian el evento `checkout.session.expired` y 
 `release_reservations`.
 
 **Programar la liberación de reservas.** Stripe emite `checkout.session.expired`, pero
-puede tardar o no llegar, así que la liberación periódica es la red de seguridad. Este
-repo **no** la programa: lo hará un servicio externo que consume el endpoint (ticket de
-seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**:
+puede tardar o no llegar, así que la liberación periódica es la red de seguridad. La
+programa Cloud Scheduler, creado por Terraform (`infra/terraform/`, frecuencia en
+`cron_schedule`). Contrato que cumple ese job, **cada 10 minutos**:
 
 - `POST /api/v1/internal/jobs/release-reservations` con la cabecera `X-Cron-Token`.
 - El API necesita `CRON_TOKEN` (`openssl rand -hex 32`; mínimo 32 caracteres, los espacios
@@ -350,8 +350,8 @@ Las compras reembolsadas ocupan plaza pero no salen en el correo, y una solicitu
 envían en la petición que los provoca: se guardan en la tabla `outbound_emails` dentro de
 la misma transacción y un job los entrega. Un fallo del proveedor no rompe la publicación
 ni el pago, y la clave única `(kind, business_key)` impide que el mismo aviso salga dos
-veces. Igual que la liberación de reservas, lo programa un servicio externo, **cada 5
-minutos**:
+veces. Igual que la liberación de reservas, lo programa Cloud Scheduler (Terraform),
+**cada 10 minutos**:
 
 - `POST /api/v1/internal/jobs/send-notifications` con la cabecera `X-Cron-Token` (mismo
   `CRON_TOKEN` y mismas respuestas `401`/`404`).
