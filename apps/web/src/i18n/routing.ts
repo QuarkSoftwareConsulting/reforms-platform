@@ -19,6 +19,7 @@ export function isAppLocale(value: string): value is AppLocale {
 export const routes = {
   home: "",
   publish: "/publicar",
+  availableJobs: "/trabajos",
   guaranteesPolicy: "/politica-de-garantias-y-devoluciones",
   // El resumen diario enlaza aqui; el backend lo repite en `WEB_LEADS_PATH`.
   projects: "/proyectos",

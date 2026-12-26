@@ -122,6 +122,19 @@ export interface LeadPublic {
   price_breakdown: VatBreakdown;
 }
 
+export interface GuestLeadList {
+  items: {
+    id: string;
+    category_name: string;
+    service_names: string[];
+    city: string;
+    price: Money;
+  }[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface LeadList {
   items: LeadPublic[];
   total: number;

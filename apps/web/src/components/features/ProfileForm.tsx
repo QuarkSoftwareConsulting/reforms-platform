@@ -20,6 +20,7 @@ import { OptionCard } from "@/components/ui/OptionCard";
 import { focusField } from "@/helpers/formErrors";
 import { PROFESSIONAL_TYPES } from "@/helpers/professionalOptions";
 import { useAuth } from "@/hooks/useAuth";
+import { MAX_PROFILE_CATEGORIES, MAX_PROFILE_SERVICES } from "@/helpers/validators";
 import { useProfessionalFiles } from "@/hooks/useProfessionalFiles";
 import { useProfessionalProfile, type ProfileValues } from "@/hooks/useProfessionalProfile";
 import { path, type AppLocale } from "@/i18n/routing";
@@ -182,7 +183,7 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           onChange={(ids) => form.setCategories(ids, servicesOf)}
           multiple
           label={t("categoriesLabel")}
-          hint={t("categoriesHint")}
+          hint={t("categoriesHint", { max: MAX_PROFILE_CATEGORIES })}
           error={error("categoryIds")}
           fieldKey="categoryIds"
         />
@@ -193,6 +194,11 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           aria-label={fieldLabels.serviceIds}
           {...groupProps("serviceIds")}
         >
+          {selectedCategories.some((category) => category.services.length > 0) && (
+            <p className="text-help text-secondary">
+              {t("servicesLimit", { max: MAX_PROFILE_SERVICES })}
+            </p>
+          )}
           {selectedCategories
             .filter((category) => category.services.length > 0)
             .map((category) => (

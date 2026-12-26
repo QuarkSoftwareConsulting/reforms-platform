@@ -45,6 +45,10 @@ código (o volver a hablarlo con el cliente).
 | Recarga al día pero "En revisión" (no aprobado)             | **Sí**, sin datos de contacto | **No**   |
 | Recarga al día **y** aprobado                               | Sí                            | **Sí**   |
 
+- Desde Inicio se pueden ver trabajos abiertos sin cuenta en `/trabajos`. La vista
+  muestra el servicio, la ciudad y el precio del contacto. El detalle y la compra
+  siguen en el área profesional.
+
 - Confirmado por el cliente: "La cuenta inactiva permite visualizar Leads, más no
   comprarlos hasta no estar al día con la recarga mínima mensual."
 - **La recarga se abona como saldo** para comprar contactos. El saldo se acumula y no

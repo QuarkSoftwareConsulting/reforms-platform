@@ -14,6 +14,8 @@ import { taxIdKind } from "@/helpers/taxId";
 export const MIN_DESCRIPTION_LENGTH = 20;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_PHOTOS = 8;
+export const MAX_PROFILE_CATEGORIES = 12;
+export const MAX_PROFILE_SERVICES = 100;
 export const MAX_SERVICES_PER_LEAD = 10;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_PHOTO_TYPES = [
@@ -152,8 +154,8 @@ export const professionalProfileSchema = z
     categoryIds: z
       .array(z.string().uuid())
       .min(1, "categoriesRequired")
-      .max(12, "tooManyCategories"),
-    serviceIds: z.array(z.string().uuid()).max(100),
+      .max(MAX_PROFILE_CATEGORIES, "tooManyCategories"),
+    serviceIds: z.array(z.string().uuid()).max(MAX_PROFILE_SERVICES, "tooManyProfileServices"),
     // Los datos de alta son opcionales al guardar: se exigen al enviar a revision.
     professionalType: z.enum(PROFESSIONAL_TYPES).nullable(),
     legalName: optionalText(200, "legalNameTooLong"),
