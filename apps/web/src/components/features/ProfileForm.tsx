@@ -14,12 +14,13 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/ChipGroup";
-import { FieldError, SelectField, TextField } from "@/components/ui/Field";
+import { CheckboxField, FieldError, SelectField, TextField } from "@/components/ui/Field";
 import { FormErrorSummary, type SummaryIssue } from "@/components/ui/FormErrorSummary";
 import { OptionCard } from "@/components/ui/OptionCard";
 import { focusField } from "@/helpers/formErrors";
 import { PROFESSIONAL_TYPES } from "@/helpers/professionalOptions";
 import { useAuth } from "@/hooks/useAuth";
+import { MAX_PROFILE_CATEGORIES, MAX_PROFILE_SERVICES } from "@/helpers/validators";
 import { useProfessionalFiles } from "@/hooks/useProfessionalFiles";
 import { useProfessionalProfile, type ProfileValues } from "@/hooks/useProfessionalProfile";
 import { path, type AppLocale } from "@/i18n/routing";
@@ -78,6 +79,7 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
     profilePhoto: t("sections.media"),
     logo: t("sections.media"),
     workPhotos: t("sections.media"),
+    dailyDigestEnabled: t("sections.notifications"),
   };
   /** Error de un grupo que no es un `Field` (servicios, tipo de alta, fotos). */
   const groupErrorId = (field: keyof ProfileValues) => `${uid}-${field}-error`;
@@ -181,7 +183,7 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           onChange={(ids) => form.setCategories(ids, servicesOf)}
           multiple
           label={t("categoriesLabel")}
-          hint={t("categoriesHint")}
+          hint={t("categoriesHint", { max: MAX_PROFILE_CATEGORIES })}
           error={error("categoryIds")}
           fieldKey="categoryIds"
         />
@@ -192,6 +194,11 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           aria-label={fieldLabels.serviceIds}
           {...groupProps("serviceIds")}
         >
+          {selectedCategories.some((category) => category.services.length > 0) && (
+            <p className="text-help text-secondary">
+              {t("servicesLimit", { max: MAX_PROFILE_SERVICES })}
+            </p>
+          )}
           {selectedCategories
             .filter((category) => category.services.length > 0)
             .map((category) => (
@@ -278,6 +285,24 @@ export function ProfileForm({ categories }: { categories: CatalogCategory[] }) {
           onBlur={() => form.checkField("address")}
           autoComplete="street-address"
         />
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-card-title font-semibold text-ink">{t("sections.notifications")}</h2>
+        <CheckboxField
+          label={t("dailyDigestLabel")}
+          checked={values.dailyDigestEnabled}
+          onChange={(event) => form.setField("dailyDigestEnabled", event.target.checked)}
+        />
+        <p className="text-help text-muted">{t("dailyDigestHint")}</p>
+        <div className="text-help text-muted">
+          <p>{t("dailyDigestConditionsTitle")}</p>
+          <ul className="list-disc pl-5">
+            <li>{t("dailyDigestConditionApproved")}</li>
+            <li>{t("dailyDigestConditionBalance")}</li>
+            <li>{t("dailyDigestConditionNoDebt")}</li>
+          </ul>
+        </div>
       </Card>
 
       {professional ? (

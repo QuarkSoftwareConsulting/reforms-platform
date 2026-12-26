@@ -45,6 +45,10 @@ código (o volver a hablarlo con el cliente).
 | Recarga al día pero "En revisión" (no aprobado)             | **Sí**, sin datos de contacto | **No**   |
 | Recarga al día **y** aprobado                               | Sí                            | **Sí**   |
 
+- Desde Inicio se pueden ver trabajos abiertos sin cuenta en `/trabajos`. La vista
+  muestra el servicio, la ciudad y el precio del contacto. El detalle y la compra
+  siguen en el área profesional.
+
 - Confirmado por el cliente: "La cuenta inactiva permite visualizar Leads, más no
   comprarlos hasta no estar al día con la recarga mínima mensual."
 - **La recarga se abona como saldo** para comprar contactos. El saldo se acumula y no
@@ -324,9 +328,32 @@ Pendiente:
 
 - Aviso a los profesionales de la zona al publicarse un lead (SMS, email o WhatsApp; el
   proveedor está sin decidir).
-- Correo al cliente con los profesionales que compraron: al llegar a 5 compras o a las
-  24 h con los que haya.
+- Hecho (2026-12-11): resumen diario por email a los profesionales (issue #81). Casilla
+  "Recibir el resumen diario de solicitudes nuevas" en "Mi perfil" (desactivada por defecto,
+  también para los existentes, D5), solo para quien puede comprar (alta aprobada, saldo > 0 y
+  sin deuda, D2), ventana fija de 12:00 a 12:00 hora de Madrid (D4), un resumen por día a
+  través de la cola de correos, enlace de baja sin sesión con token firmado y cabecera
+  `List-Unsubscribe` de baja en un clic. Ver el README. Pendiente: que el planificador
+  externo lo llame cada día a las 12:00 en la zona `Europe/Madrid`.
+- Correo al cliente por cada compra pagada a partir de las 24 h (#82). Stripe y saldo
+  encolan el aviso individual en la misma transacción que confirma el pago. La cola lo
+  deduplica por id de compra.
+- Resumen de las primeras 24 h (#83). El job horario `send_client_notices` selecciona
+  las compras pagadas antes del corte; encola un resumen por solicitud si hay alguna.
+  Una compra reembolsada ocupa plaza pero se omite del resumen. Ambos correos incluyen
+  razón social, tipo y móvil, y se entregan mediante `send-notifications`. Pendiente:
+  que el planificador externo llame cada hora a `POST /internal/jobs/send-client-notices`.
 - Botón de WhatsApp tras la compra y "generar factura".
+- Hecho (2026-12-13, #78): cola de correos (`outbound_emails`) y job `send_notifications`
+  (también `POST /internal/jobs/send-notifications`). Quien avisa encola con
+  `EmailOutbox.enqueue(kind, business_key, message)` dentro de su transacción; la clave
+  única `(kind, business_key)` evita duplicados. Reintentos a 5/10/20/40 min y `failed` al
+  quinto intento; `FOR UPDATE SKIP LOCKED` para ejecuciones simultáneas. Es la base de
+  #79, #81, #82 y #83, que aún no la usan. Falta distinguir en el adaptador de SendGrid un
+  rechazo definitivo (4xx) de uno temporal (#79).
+- Hecho (2026-12-13, #77): el email del cliente es obligatorio al publicar (D6, 05-12).
+  `CreateLead` lanza `CLIENT_EMAIL_REQUIRED` en los leads orgánicos antes de confirmar el
+  SMS; los del admin y los anteriores siguen pudiendo no tenerlo (la columna admite `NULL`).
 - Hecho por adelantado (2026-10-18), por si las facturas se quedan en Stripe: las de la
   mensualidad llevan razón social, NIF y domicilio del profesional (se sincronizan con el
   perfil), desglosan el IVA (21 % incluido; la app crea el tipo en Stripe) y se guardan en

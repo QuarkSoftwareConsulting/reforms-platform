@@ -18,6 +18,7 @@ from app.domain.models import (
     LeadPublicView,
     LeadSource,
     LeadStatus,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     ProfessionalDocument,
@@ -159,6 +160,8 @@ class UpsertProfessionalInput:
     profile_photo_key: str | None = None
     logo_key: str | None = None
     work_photo_keys: list[str] = field(default_factory=list)
+    daily_digest_enabled: bool | None = None
+    """`None` conserva lo guardado: un cliente que no conoce el aviso no lo desactiva."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,6 +275,20 @@ class RoleChangeResult:
     user: User
     event: UserRoleEvent | None
     """`None` si el usuario ya tenia ese rol."""
+
+
+@dataclass(frozen=True, slots=True)
+class IssuedAccessToken:
+    token: PersonalAccessToken
+    secret: str
+    """El secreto en claro: solo existe en esta respuesta, la BD guarda el hash."""
+
+
+@dataclass(frozen=True, slots=True)
+class UserCounts:
+    total: int
+    professionals: int
+    admins: int
 
 
 @dataclass(frozen=True, slots=True)

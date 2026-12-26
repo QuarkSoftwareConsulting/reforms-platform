@@ -25,8 +25,10 @@ from app.application.ports import (
     IdGeneratorPort,
     PaymentPort,
     PhoneVerificationPort,
+    SecretGeneratorPort,
     StoragePort,
     TokenVerifierPort,
+    UnsubscribeTokenPort,
 )
 from app.application.use_cases import (
     AddProfessionalDocument,
@@ -35,8 +37,10 @@ from app.application.use_cases import (
     ApplySubscriptionEvent,
     ApproveProfessional,
     AuthEmailLimits,
+    AuthenticateAccessToken,
     ChangeLeadAvailability,
     ChangeUserRole,
+    CountAdminUsers,
     CreateCategory,
     CreateLead,
     CreateService,
@@ -44,6 +48,8 @@ from app.application.use_cases import (
     DeleteCategory,
     DeleteService,
     DeliverPasswordReset,
+    DeliverPendingEmails,
+    EmailOutbox,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -55,6 +61,9 @@ from app.application.use_cases import (
     GetProfessionalProfile,
     GetVerificationDossier,
     HandlePaymentEvent,
+    IsFeatureEnabled,
+    IssueAccessToken,
+    ListAccessTokens,
     ListAdminLeads,
     ListAdminProfessionals,
     ListAdminPurchases,
@@ -67,6 +76,7 @@ from app.application.use_cases import (
     ListMyPurchases,
     ListUserRoleEvents,
     MarkPurchaseForReview,
+    NotifyClientOfPurchase,
     OpenBillingPortal,
     OriginLimit,
     RejectProfessional,
@@ -76,6 +86,9 @@ from app.application.use_cases import (
     RequestPasswordReset,
     RequestPhotoUpload,
     RequestProfessionalUpload,
+    RevokeAccessToken,
+    SendClientLeadNotices,
+    SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
@@ -85,6 +98,7 @@ from app.application.use_cases import (
     SubmitForReview,
     SubscriptionPricing,
     SyncUserFromIdentity,
+    UnsubscribeFromDailyDigest,
     UpdateCategory,
     UpdateService,
     UpsertProfessionalProfile,
@@ -92,12 +106,15 @@ from app.application.use_cases import (
 from app.config import Settings, get_settings
 from app.domain.exceptions import DomainError, ProfessionalNotFoundError
 from app.domain.models import FlagEnvironment, Professional, ServiceArea, User
+from app.infrastructure.adapters.clock import SecureRandomSecrets
 from app.infrastructure.adapters.db.repositories import (
+    SqlAlchemyAccessTokenRepository,
     SqlAlchemyCategoryRepository,
     SqlAlchemyCreditLedgerRepository,
     SqlAlchemyFeatureFlagRepository,
     SqlAlchemyInvoiceRepository,
     SqlAlchemyLeadRepository,
+    SqlAlchemyOutboundEmailRepository,
     SqlAlchemyPostalCodeRepository,
     SqlAlchemyProcessedEventRepository,
     SqlAlchemyProfessionalAccountRepository,
@@ -111,6 +128,7 @@ from app.infrastructure.adapters.db.repositories import (
 from app.infrastructure.adapters.db.session import SqlAlchemyUnitOfWork
 from app.infrastructure.adapters.email import (
     ConsoleEmailSender,
+    HmacUnsubscribeTokens,
     JinjaEmailTemplates,
     SendGridEmailSender,
 )
@@ -180,6 +198,16 @@ def create_email_sender(settings: Settings) -> EmailPort | None:
     return None
 
 
+# Solo para development y test: `Settings` exige una clave propia en staging y produccion.
+DEV_UNSUBSCRIBE_SECRET = "dev-only-unsubscribe-secret-not-for-production"
+
+
+def create_unsubscribe_tokens(settings: Settings) -> UnsubscribeTokenPort:
+    return HmacUnsubscribeTokens(
+        secret=settings.unsubscribe_token_secret.strip() or DEV_UNSUBSCRIBE_SECRET
+    )
+
+
 @dataclass(slots=True)
 class Infrastructure:
     """Recursos de proceso: se crean al arrancar y se comparten entre peticiones."""
@@ -200,6 +228,7 @@ class Infrastructure:
     email_templates: EmailTemplatePort = field(default_factory=JinjaEmailTemplates)
     document_storage: StoragePort | None = None
     """Bucket privado. `None` solo en tests que no tocan documentos."""
+    secrets: SecretGeneratorPort = field(default_factory=SecureRandomSecrets)
 
     @property
     def auth_action_links(self) -> AuthActionLinkPort:
@@ -256,6 +285,8 @@ class RequestContainer:
     subscription_prices: SqlAlchemySubscriptionPriceRepository
     invoices: SqlAlchemyInvoiceRepository
     feature_flags: SqlAlchemyFeatureFlagRepository
+    outbound_emails: SqlAlchemyOutboundEmailRepository
+    access_tokens: SqlAlchemyAccessTokenRepository
 
     @classmethod
     def build(cls, infra: Infrastructure, session: AsyncSession) -> RequestContainer:
@@ -276,6 +307,8 @@ class RequestContainer:
             subscription_prices=SqlAlchemySubscriptionPriceRepository(session),
             invoices=SqlAlchemyInvoiceRepository(session),
             feature_flags=SqlAlchemyFeatureFlagRepository(session),
+            outbound_emails=SqlAlchemyOutboundEmailRepository(session),
+            access_tokens=SqlAlchemyAccessTokenRepository(session),
         )
 
     @property
@@ -300,6 +333,31 @@ class RequestContainer:
             max_purchases=self.infra.settings.lead_max_purchases,
             service_area=ServiceArea.from_prefixes(self.infra.settings.covered_postal_prefixes),
             phone_verifier=self.infra.phone_verifier,
+        )
+
+    @property
+    def unsubscribe_daily_digest(self) -> UnsubscribeFromDailyDigest:
+        return UnsubscribeFromDailyDigest(
+            tokens=create_unsubscribe_tokens(self.infra.settings),
+            professionals=self.professionals,
+            uow=self.uow,
+        )
+
+    @property
+    def send_daily_digest(self) -> SendDailyDigest:
+        return SendDailyDigest(
+            professionals=self.professionals,
+            accounts=self.accounts,
+            users=self.users,
+            leads=self.leads,
+            categories=self.categories,
+            clock=self.infra.clock,
+            uow=self.uow,
+            outbox=self.email_outbox,
+            templates=self.infra.email_templates,
+            tokens=create_unsubscribe_tokens(self.infra.settings),
+            web_url=self.infra.settings.public_web_url,
+            api_url=self.infra.settings.public_api_url,
         )
 
     @property
@@ -378,6 +436,7 @@ class RequestContainer:
             clock=self.infra.clock,
             ids=self.infra.ids,
             uow=self.uow,
+            purchase_notice=self.purchase_notice,
             web_base_url=self.infra.settings.public_web_url,
             reservation_ttl_minutes=self.infra.settings.purchase_reservation_ttl_minutes,
             enforce_category_match=self.infra.settings.enforce_category_match,
@@ -467,6 +526,36 @@ class RequestContainer:
         )
 
     @property
+    def issue_access_token(self) -> IssueAccessToken:
+        return IssueAccessToken(
+            tokens=self.access_tokens,
+            users=self.users,
+            secrets=self.infra.secrets,
+            clock=self.infra.clock,
+            ids=self.infra.ids,
+            uow=self.uow,
+            feature=self.is_feature_enabled,
+        )
+
+    @property
+    def list_access_tokens(self) -> ListAccessTokens:
+        return ListAccessTokens(tokens=self.access_tokens)
+
+    @property
+    def revoke_access_token(self) -> RevokeAccessToken:
+        return RevokeAccessToken(tokens=self.access_tokens, clock=self.infra.clock, uow=self.uow)
+
+    @property
+    def authenticate_access_token(self) -> AuthenticateAccessToken:
+        return AuthenticateAccessToken(
+            tokens=self.access_tokens, users=self.users, clock=self.infra.clock, uow=self.uow
+        )
+
+    @property
+    def admin_user_counts(self) -> CountAdminUsers:
+        return CountAdminUsers(users=self.users)
+
+    @property
     def change_user_role(self) -> ChangeUserRole:
         return ChangeUserRole(
             users=self.users, clock=self.infra.clock, ids=self.infra.ids, uow=self.uow
@@ -525,6 +614,7 @@ class RequestContainer:
                 credit=self.credit,
                 clock=self.infra.clock,
             ),
+            purchase_notice=self.purchase_notice,
         )
 
     @property
@@ -544,6 +634,37 @@ class RequestContainer:
             clock=self.infra.clock,
             uow=self.uow,
             credit=self.credit,
+        )
+
+    @property
+    def email_outbox(self) -> EmailOutbox:
+        return EmailOutbox(emails=self.outbound_emails, clock=self.infra.clock, ids=self.infra.ids)
+
+    @property
+    def send_client_notices(self) -> SendClientLeadNotices:
+        return SendClientLeadNotices(
+            leads=self.leads,
+            notifier=self.purchase_notice,
+            clock=self.infra.clock,
+            uow=self.uow,
+        )
+
+    @property
+    def purchase_notice(self) -> NotifyClientOfPurchase:
+        return NotifyClientOfPurchase(
+            purchases=self.purchases,
+            professionals=self.professionals,
+            outbox=self.email_outbox,
+            templates=self.infra.email_templates,
+        )
+
+    @property
+    def deliver_pending_emails(self) -> DeliverPendingEmails:
+        return DeliverPendingEmails(
+            emails=self.outbound_emails,
+            sender=self.infra.email_sender,
+            clock=self.infra.clock,
+            uow=self.uow,
         )
 
     @property
@@ -694,6 +815,13 @@ class RequestContainer:
     @property
     def list_feature_flags(self) -> ListFeatureFlags:
         return ListFeatureFlags(
+            flags=self.feature_flags,
+            environment=FlagEnvironment.for_deployment(self.infra.settings.environment),
+        )
+
+    @property
+    def is_feature_enabled(self) -> IsFeatureEnabled:
+        return IsFeatureEnabled(
             flags=self.feature_flags,
             environment=FlagEnvironment.for_deployment(self.infra.settings.environment),
         )

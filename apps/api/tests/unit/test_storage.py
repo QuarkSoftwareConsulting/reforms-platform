@@ -63,6 +63,8 @@ def settings(**overrides: object) -> Settings:
         "email_backend": "sendgrid",
         "sendgrid_api_key": "SG.test-key-not-real",
         "email_from_address": "avisos@example.com",
+        "public_api_url": "https://api.voyareformar.example",
+        "unsubscribe_token_secret": "x" * 32,
         "storage_backend": "s3",
         "google_application_credentials": "",
         "firebase_auth_emulator_host": "",

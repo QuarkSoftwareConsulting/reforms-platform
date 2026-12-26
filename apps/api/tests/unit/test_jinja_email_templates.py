@@ -76,3 +76,75 @@ def test_layout_has_preheader_alt_text_and_both_languages() -> None:
         html = TEMPLATES.render("test_delivery", locale, {"name": "Ana"}).html
         assert "display:none" in html
         assert 'alt="Voy a Reformar"' in html
+
+
+def test_daily_digest_escapes_lead_details_in_html_but_not_in_text() -> None:
+    lead = {
+        "title": "Arreglo d'armario",
+        "category": "Carpinteria",
+        "services": "Armarios & <b>vestidores</b>",
+        "place": "Madrid 28001",
+        "property_type": "flat",
+        "schedule": "asap",
+        "remaining_slots": 2,
+        "max_purchases": 3,
+        "price": "12,00 EUR",
+        "url": "https://voyareformar.example/es/proyectos/1",
+    }
+    context = {
+        "leads": [lead],
+        "total": 1,
+        "extra": 0,
+        "list_url": "https://voyareformar.example/es/proyectos",
+        "profile_url": "https://voyareformar.example/es/perfil",
+        "unsubscribe_url": "https://voyareformar.example/es/baja-resumen?token=t",
+    }
+    for locale in ("es", "en"):
+        email = TEMPLATES.render("daily_digest", locale, context)
+        assert "Armarios &amp; &lt;b&gt;vestidores&lt;/b&gt;" in email.html
+        assert "<b>vestidores</b>" not in email.html
+        assert "Armarios & <b>vestidores</b>" in email.text
+        assert "&amp;" not in email.text
+    text = TEMPLATES.render("daily_digest", "es", context).text
+    assert "Piso · Plazo: Lo antes posible\n  Quedan 2 de 3 plazas" in text
+
+
+def test_lead_completed_escapes_client_data_in_html_and_labels_the_type() -> None:
+    context = {
+        "client_first_name": "Ana",
+        "lead_title": "Cocina <b>nueva</b> & bano",
+        "individual": False,
+        "professionals": [
+            {"name": "Reformas O'Neil & Hijos", "type": "self_employed", "phone": "+34600111222"},
+            {"name": "Sin tipo", "type": "", "phone": "+34600333444"},
+        ],
+    }
+    for locale, label in (("es", "Autónomo"), ("en", "Self-employed")):
+        email = TEMPLATES.render("lead_completed", locale, context)
+        assert "Cocina <b>nueva</b> & bano" in email.text
+        assert "<b>nueva</b>" not in email.html
+        assert "&lt;b&gt;nueva&lt;/b&gt;" in email.html
+        assert label in email.text
+        assert label in email.html
+        assert "+34600333444" in email.text
+        assert "\n" not in email.subject
+
+
+def test_lead_completed_explains_which_notice_was_sent() -> None:
+    context = {
+        "client_first_name": "Ana",
+        "lead_title": "Cocina",
+        "professionals": [{"name": "Reformas Ana", "type": "company", "phone": "+34600111222"}],
+    }
+    for locale, first_day, purchase in (
+        ("es", "primeras 24 horas", "Un profesional ha comprado"),
+        ("en", "first 24 hours", "A professional has bought"),
+    ):
+        summary = TEMPLATES.render("lead_completed", locale, {**context, "individual": False})
+        individual = TEMPLATES.render("lead_completed", locale, {**context, "individual": True})
+        assert first_day in summary.text
+        assert first_day in summary.html
+        assert purchase in individual.subject
+        assert purchase in individual.text
+        assert purchase in individual.html
+        assert first_day not in individual.text

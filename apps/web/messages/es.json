@@ -126,15 +126,15 @@
     "subtitle": "Verificamos cada solicitud antes de publicarla. Ves el trabajo, la zona y el precio del contacto antes de comprarlo. Tu mensualidad se convierte en saldo para comprar contactos.",
     "heroTitle": "Clientes verificados para profesionales de reformas",
     "heroSubtitle": "Verificamos cada solicitud antes de publicarla. Tú ves el trabajo, la zona y el precio del contacto antes de decidir si quieres comprarlo.",
-    "heroProCta": "Ver contactos disponibles",
+    "heroProCta": "Ver Trabajos Disponibles",
     "heroClientCta": "Necesito una reforma",
     "heroImageAlt": "Un profesional muestra una propuesta en una tableta a una pareja junto a muestras de materiales",
     "trades": {
-      "eyebrow": "Oficios",
-      "title": "Oficios y precio del contacto",
-      "subtitle": "Consulta el precio de referencia de cada oficio. Después, dentro de cada ficha, podrás ver el precio exacto de cada contacto.",
+      "eyebrow": "Servicios",
+      "title": "Servicios y precio del contacto",
+      "subtitle": "Consulta el precio de referencia por servicio. En cada trabajo podrás ver el precio exacto del contacto.",
       "from": "Desde {price}",
-      "all": "Ver todos los oficios",
+      "all": "Ver todos los servicios",
       "contactLabel": "Contacto"
     },
     "validation": {
@@ -201,7 +201,7 @@
       "details": "Cuéntanos el proyecto",
       "contact": "Tus datos de contacto"
     },
-    "categoryLabel": "Elige el oficio",
+    "categoryLabel": "Elige el servicio",
     "titleLabel": "Resume el trabajo",
     "titlePlaceholder": "Ej. Reparar la puerta de un armario",
     "descriptionLabel": "Describe el trabajo",
@@ -219,7 +219,7 @@
     "phoneLabel": "Teléfono",
     "phoneHint": "Es el dato principal. Solo lo verán los profesionales que compren tu contacto.",
     "emailLabel": "Email",
-    "emailHint": "Te enviamos una copia de tu solicitud.",
+    "emailHint": "Te enviamos los datos de los profesionales interesados.",
     "consentLabel": "He leído y acepto la política de tratamiento de datos. Autorizo a Voy a Reformar a tratar mis datos para validar la solicitud, a mostrar mi nombre de pila y mi código postal a los profesionales registrados y a ceder mis datos de contacto a un máximo de {maxProfessionals} profesionales que compren el contacto, conforme al RGPD (UE) 2016/679 y la LOPDGDD 3/2018.",
     "consentShortLabel": "Consentimiento",
     "policyShow": "Ver resumen de la política de datos",
@@ -231,7 +231,7 @@
       },
       "purpose": {
         "term": "Finalidad",
-        "body": "Validar tu solicitud de reforma y ponerte en contacto con profesionales del oficio que has elegido."
+        "body": "Validar tu solicitud de reforma y ponerte en contacto con profesionales del servicio que has elegido."
       },
       "legitimation": {
         "term": "Legitimación",
@@ -407,28 +407,29 @@
   },
   "profile": {
     "title": "Mi perfil profesional",
-    "subtitle": "Tus oficios, tu zona y los datos de tu alta. Cuando la aprobemos podrás comprar contactos.",
+    "subtitle": "Tus servicios, tu zona y los datos de tu alta. Cuando la aprobemos podrás comprar contactos.",
     "businessNameLabel": "Nombre comercial",
     "phoneLabel": "Móvil",
     "postalCodeLabel": "Código postal de tu base",
     "radiusLabel": "Radio de trabajo",
     "radiusHint": "Solo verás solicitudes dentro de este radio.",
-    "categoriesLabel": "Tus oficios",
-    "categoriesHint": "Selecciona al menos uno. Solo podrás comprar contactos de estos oficios.",
+    "categoriesLabel": "Tus categorías de servicio",
+    "categoriesHint": "Elige entre 1 y {max} categorías. Solo podrás comprar contactos de las que selecciones.",
     "saved": "Perfil guardado",
     "onboardingTitle": "Completa tu perfil",
-    "onboardingSubtitle": "Empieza por tu negocio y tus oficios. Después podrás subir tus documentos y enviar el alta a revisión.",
+    "onboardingSubtitle": "Empieza por tu negocio y tus servicios. Después podrás subir tus documentos y enviar el alta a revisión.",
     "phoneHint": "Un móvil español. No hace falta teléfono fijo.",
     "postalCodeHint": "Por ahora solo trabajamos en la Comunidad de Madrid.",
     "sections": {
       "business": "Tu negocio",
-      "trades": "Oficios y servicios",
+      "trades": "Categorías y servicios",
       "registration": "Datos de alta",
       "media": "Fotos",
-      "documents": "Documentos"
+      "documents": "Documentos",
+      "notifications": "Avisos"
     },
     "servicesLabel": "Servicios que ofreces en {category}",
-    "servicesHint": "Opcional. Si no marcas ninguno, verás todas las solicitudes de este oficio.",
+    "servicesHint": "Opcional. Si no marcas ninguno en esta categoría, verás todas sus solicitudes.",
     "registrationHint": "Necesitamos estos datos para validar tu alta y para facturarte.",
     "identityLocked": "Ya enviaste tu alta a revisión: el tipo, la razón social y el NIF no se pueden cambiar.",
     "typeLabel": "¿Cómo te das de alta?",
@@ -507,7 +508,14 @@
       "bannerPending": "Estamos revisando tu alta. Puedes ver solicitudes, pero comprarlas solo cuando la aprobemos.",
       "bannerIncomplete": "Completa tu alta y envíala a revisión para poder comprar contactos.",
       "bannerCta": "Completar alta"
-    }
+    },
+    "dailyDigestLabel": "Recibir el resumen diario de solicitudes nuevas",
+    "dailyDigestHint": "Un correo al día, a las 12:00, con las solicitudes nuevas de tus oficios y tu zona. Puedes desactivarlo aquí o desde el enlace de baja de cada correo.",
+    "dailyDigestConditionsTitle": "Te llega solo si puedes comprar:",
+    "dailyDigestConditionApproved": "Tu alta está aprobada.",
+    "dailyDigestConditionBalance": "Tienes saldo disponible.",
+    "dailyDigestConditionNoDebt": "No tienes deuda pendiente.",
+    "servicesLimit": "Puedes seleccionar hasta {max} servicios en total."
   },
   "auth": {
     "loginTitle": "Inicia sesión",
@@ -772,7 +780,8 @@
       "purchases": "Compras",
       "pricing": "Precios",
       "pending": "{count, plural, one {alta pendiente} other {altas pendientes}}",
-      "catalog": "Catálogo"
+      "catalog": "Catálogo",
+      "assistants": "Asistentes IA"
     },
     "catalog": {
       "intro": "Crea, renombra, reordena o desactiva categorías y servicios. Lo que ya usan solicitudes o profesionales solo se puede desactivar; borrar es para lo creado por error. Los cambios pueden tardar hasta 5 minutos en verse en la web pública.",
@@ -821,6 +830,51 @@
       "landingNameEs": "Nombre corto en la landing (español)",
       "landingNameEn": "Nombre corto en la landing (inglés)",
       "landingNameHint": "Opcional, hasta {max} caracteres. Si lo dejas vacío, la tarjeta usa el nombre del servicio."
+    },
+    "accessTokens": {
+      "intro": "Crea un token personal para conectar un asistente IA (Claude Code, Cursor, Claude Desktop o Gemini CLI) con la plataforma y consultarla desde el chat.",
+      "privacyNote": "Los datos que el asistente lee se envían a su proveedor de IA. El token actúa con tus mismos permisos de administrador: no lo compartas y revócalo si se filtra.",
+      "createTitle": "Nuevo token",
+      "nameLabel": "Nombre",
+      "nameHint": "Para reconocerlo, p. ej. «Claude Code portátil».",
+      "nameRequired": "Ponle un nombre al token.",
+      "nameTooLong": "Máximo {max} caracteres.",
+      "expiryLabel": "Caduca en",
+      "expiryOption": "{days} días",
+      "create": "Crear token",
+      "secretTitle": "Token «{name}» creado",
+      "secretWarning": "Cópialo ahora: no se volverá a mostrar. Si lo pierdes, revócalo y crea otro.",
+      "secretLabel": "Token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyLabel": "Copiar {label}",
+      "dismiss": "Ya lo he guardado",
+      "howToTitle": "Cómo conectar",
+      "howToUrl": "URL del servidor MCP",
+      "howToCommand": "Ejemplo con Claude Code",
+      "howToOther": "En Cursor, Claude Desktop o Gemini CLI, añade un servidor MCP por HTTP con esa URL y la cabecera «Authorization: Bearer '<token>'».",
+      "listTitle": "Tus tokens",
+      "empty": "Todavía no has creado ningún token.",
+      "columns": {
+        "name": "Nombre",
+        "prefix": "Prefijo",
+        "created": "Creado",
+        "expires": "Caduca",
+        "lastUsed": "Último uso",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "never": "Nunca",
+      "status": {
+        "active": "Activo",
+        "expired": "Caducado",
+        "revoked": "Revocado"
+      },
+      "revoke": "Revocar",
+      "revokeLabel": "Revocar el token «{name}»",
+      "confirmTitle": "¿Revocar «{name}»?",
+      "confirmBody": "El asistente que lo use dejará de tener acceso en su siguiente petición. No se puede deshacer.",
+      "confirm": "Revocar token"
     }
   },
   "errors": {
@@ -885,6 +939,7 @@
     "CREDIT_DEBT_OUTSTANDING": "Tu banco devolvió una mensualidad que ya habías gastado. Podrás comprar contactos cuando se salde con tu próxima mensualidad.",
     "INVALID_PHONE": "El teléfono no es válido. Revisa que esté completo y sin letras.",
     "INVALID_EMAIL": "El email no es válido. Revisa que tenga la forma nombre@dominio.com.",
+    "CLIENT_EMAIL_REQUIRED": "Indica tu email: lo necesitamos para enviarte los datos de los profesionales interesados.",
     "INVALID_POSTAL_CODE": "El código postal no es válido. Escríbelo con sus 5 dígitos.",
     "CLIENT_NAME_REQUIRED": "Indica el nombre del cliente.",
     "CONSENT_DATE_IN_FUTURE": "La fecha del consentimiento no puede ser posterior al momento actual. Revisa la fecha y la hora.",
@@ -894,7 +949,7 @@
     "PURCHASE_NOT_PAYABLE": "Esta compra ya no admite el pago. Empieza de nuevo desde la solicitud.",
     "NOT_FOUND": "No hemos encontrado lo que buscas.",
     "fields": {
-      "category_id": "Oficio",
+      "category_id": "Servicio",
       "title": "Título",
       "description": "Descripción",
       "postal_code": "Código postal",
@@ -913,7 +968,9 @@
       "name_es": "Nombre en español",
       "name_en": "Nombre en inglés",
       "suggested_price_cents": "Precio sugerido",
-      "sort_order": "Orden"
+      "sort_order": "Orden",
+      "name": "Nombre",
+      "expires_in_days": "Caducidad"
     },
     "fieldError": {
       "intro": "Revisa el formulario: {details}.",
@@ -933,10 +990,14 @@
     "CATALOG_ITEM_IN_USE": "No se puede borrar porque lo usan solicitudes o profesionales. Desactívalo en su lugar.",
     "SERVICE_NOT_FOUND": "Ese servicio ya no existe. Recarga la página.",
     "SUBSCRIPTION_NOT_AVAILABLE": "La mensualidad todavía no está disponible. Inténtalo más tarde.",
-    "FEATURED_SERVICE_NEEDS_IMAGE": "Un servicio destacado en la landing necesita su foto. Súbela antes de guardar."
+    "FEATURED_SERVICE_NEEDS_IMAGE": "Un servicio destacado en la landing necesita su foto. Súbela antes de guardar.",
+    "INVALID_UNSUBSCRIBE_TOKEN": "El enlace de baja no es válido. Desactiva el resumen desde Mi perfil.",
+    "ACCESS_TOKEN_NOT_FOUND": "Ese token no existe o no es tuyo.",
+    "ACCESS_TOKEN_LIMIT": "Has llegado al máximo de {max} tokens activos: revoca uno antes de crear otro.",
+    "FEATURE_DISABLED": "Esta funcionalidad no está disponible."
   },
   "validation": {
-    "categoryRequired": "Elige un oficio.",
+    "categoryRequired": "Elige un servicio.",
     "titleTooShort": "El título es demasiado corto.",
     "titleTooLong": "El título es demasiado largo.",
     "descriptionTooShort": "Añade más detalle para que los profesionales puedan valorarlo.",
@@ -946,6 +1007,7 @@
     "postalCodeNotCovered": "Por ahora solo damos servicio en la Comunidad de Madrid (códigos postales 28xxx).",
     "phoneFormat": "Introduce un teléfono español válido.",
     "emailFormat": "Ese email no es válido.",
+    "emailRequired": "Escribe tu email.",
     "nameTooShort": "Escribe tu nombre.",
     "nameTooLong": "El nombre es demasiado largo.",
     "consentRequired": "Debes aceptar la cesión de tus datos para publicar.",
@@ -953,8 +1015,8 @@
     "businessNameTooLong": "El nombre es demasiado largo.",
     "radiusTooSmall": "El radio mínimo es 1 km.",
     "radiusTooLarge": "El radio máximo es 300 km.",
-    "categoriesRequired": "Selecciona al menos un oficio.",
-    "tooManyCategories": "Has seleccionado demasiados oficios.",
+    "categoriesRequired": "Selecciona al menos una categoría de servicio.",
+    "tooManyCategories": "Puedes seleccionar como máximo 12 categorías de servicio.",
     "photoType": "{filename}: formato no admitido.",
     "photoSize": "{filename}: supera los 10 MB.",
     "photoCount": "{filename}: has alcanzado el máximo de fotos.",
@@ -988,6 +1050,27 @@
     "catalogSortOrder": "Indica un número entero entre 0 y 10.000.",
     "catalogPhotoRequired": "Sube la foto para poder destacarlo en la landing.",
     "catalogPhotoType": "La foto debe ser JPG, PNG o WebP.",
-    "catalogPhotoSize": "La foto no puede superar 5 MB."
+    "catalogPhotoSize": "La foto no puede superar 5 MB.",
+    "tooManyProfileServices": "Puedes seleccionar como máximo 100 servicios."
+  },
+  "digestUnsubscribe": {
+    "pageTitle": "Baja del resumen diario",
+    "title": "¿Quieres dejar de recibir el resumen diario?",
+    "body": "No te enviaremos más correos con las solicitudes nuevas. Puedes volver a activarlo cuando quieras desde Mi perfil.",
+    "confirm": "Darme de baja",
+    "doneTitle": "Listo, no recibirás más resúmenes",
+    "doneBody": "Hemos desactivado el resumen diario de solicitudes nuevas. Puedes volver a activarlo desde Mi perfil.",
+    "invalidTitle": "Este enlace no es válido",
+    "invalidBody": "El enlace está incompleto o ha sido modificado. Si quieres dejar de recibir el resumen, desactívalo en Mi perfil.",
+    "goProfile": "Ir a Mi perfil"
+  },
+  "availableJobs": {
+    "title": "Trabajos disponibles",
+    "subtitle": "Consulta los trabajos abiertos. Para ver el detalle y desbloquear contactos, accede al área profesional.",
+    "professionalAccess": "Acceder al área profesional",
+    "empty": "No hay trabajos disponibles en esta página.",
+    "loadError": "No se han podido cargar los trabajos. Inténtalo de nuevo en unos minutos.",
+    "price": "Contacto: {price}, IVA incluido",
+    "pagination": "Páginas de trabajos disponibles"
   }
 }

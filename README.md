@@ -276,6 +276,8 @@ uv run pytest -m "not integration"          # solo unitarios, sin Docker
 uv run alembic revision --autogenerate -m "..."
 uv run alembic check                        # ¿el esquema y los modelos divergen?
 uv run python -m app.jobs.release_reservations  # libera reservas caducadas (cron)
+uv run python -m app.jobs.send_notifications    # entrega la cola de correos (cron)
+uv run python -m app.jobs.send_client_notices   # aviso al cliente a las 24 h (cron, cada hora)
 ```
 
 Los tests de integración y de API usan la base `db-test` (`:5434`, datos en tmpfs). Si no
@@ -307,6 +309,59 @@ seguimiento de #62). Contrato que debe cumplir ese servicio, **cada 10 minutos**
 
 Alternativa sin HTTP (cron del servidor o Cloud Run Job), mismo caso de uso:
 `cd apps/api && uv run python -m app.jobs.release_reservations`.
+
+**Resumen diario a los profesionales.** Lo recibe solo quien puede comprar: aviso activado
+(viene desactivado y se activa con la casilla de "Mi perfil"), alta aprobada, saldo
+disponible y sin deuda; la recarga al día no se exige. Es un correo con las solicitudes
+de sus oficios y su zona publicadas entre las **12:00 de ayer (incluida) y las 12:00 de hoy
+(excluida), hora de Madrid**. La ventana solo depende del día del envío: si el cron arranca
+tarde, no cambia lo que entra. Se programa **a las 12:00 en la zona `Europe/Madrid`** (no en
+UTC, o con el cambio de hora saldría a las 11:00 o a las 13:00), por ejemplo con Cloud
+Scheduler:
+
+- `POST /api/v1/internal/jobs/send-daily-digest` con `X-Cron-Token`; responde
+  `200 {"queued": N, "skipped": N, "failed": N}`. O sin HTTP:
+  `cd apps/api && uv run python -m app.jobs.send_daily_digest`.
+- No envía: deja cada resumen en la cola de correos con la clave `profesional:día`, y lo
+  entrega el job de `send-notifications` (abajo). Repetir el envío, o lanzarlo dos veces a la
+  vez, no encola un segundo resumen ese día.
+
+Cada correo lleva el enlace de baja (`/{locale}/baja-resumen?token=…`, sin sesión) y la
+cabecera `List-Unsubscribe` de baja en un clic (`POST /api/v1/notifications/daily-digest/unsubscribe`).
+En staging y producción hacen falta `UNSUBSCRIBE_TOKEN_SECRET` y `PUBLIC_API_URL` (https); sin
+ellas el API no arranca.
+
+**Correos al cliente con los profesionales que compraron.**
+
+- Al cumplirse las primeras 24 h se encola un resumen con las compras pagadas antes del
+  corte, si hay alguna (#83). Se programa **cada hora** mediante
+  `POST /api/v1/internal/jobs/send-client-notices` con `X-Cron-Token`, que devuelve
+  `200 {"queued": N, "skipped": N, "failed": N}`. También se puede ejecutar
+  `cd apps/api && uv run python -m app.jobs.send_client_notices`.
+- Cada pago confirmado a partir de las 24 h, por Stripe o con saldo, encola un aviso
+  individual dentro de la misma transacción que confirma la compra (#82).
+
+La cola deduplica el resumen por id de solicitud y cada aviso posterior por id de compra.
+El resumen omite las compras que ya constan como reembolsadas al prepararlo. Las
+solicitudes sin email no generan avisos. El job `send-notifications` entrega ambos tipos
+de correo.
+
+**Programar la entrega de correos.** Los avisos (resumen diario, correo al cliente…) no se
+envían en la petición que los provoca: se guardan en la tabla `outbound_emails` dentro de
+la misma transacción y un job los entrega. Un fallo del proveedor no rompe la publicación
+ni el pago, y la clave única `(kind, business_key)` impide que el mismo aviso salga dos
+veces. Igual que la liberación de reservas, lo programa un servicio externo, **cada 5
+minutos**:
+
+- `POST /api/v1/internal/jobs/send-notifications` con la cabecera `X-Cron-Token` (mismo
+  `CRON_TOKEN` y mismas respuestas `401`/`404`).
+- `200 {"sent": N, "retrying": N, "failed": N}`: solo contadores, ni ids ni direcciones.
+- Cada llamada procesa hasta 50 correos. Un fallo se reintenta a los 5, 10, 20 y 40 min;
+  al quinto intento fallido el correo queda como `failed` y no se vuelve a intentar.
+- Cada correo se bloquea con `FOR UPDATE SKIP LOCKED` mientras se envía: dos ejecuciones
+  a la vez no mandan el mismo. Con `EMAIL_BACKEND=disabled` la cola espera sin enviar.
+
+Alternativa sin HTTP: `cd apps/api && uv run python -m app.jobs.send_notifications`.
 
 Una reserva propia vencida también se cierra al reintentar la compra del mismo lead. Si
 esa compra falla después (cupo lleno, cuenta inactiva, deuda), el cierre se revierte con

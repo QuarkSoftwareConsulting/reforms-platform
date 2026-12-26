@@ -232,6 +232,7 @@ describe("LeadWizard", () => {
 
     await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
     await user.type(screen.getByLabelText(label(messages.publish.phoneLabel)), "611223344");
+    await user.type(screen.getByLabelText(label(messages.publish.emailLabel)), "ana@example.com");
     await user.click(screen.getByRole("button", { name: messages.publish.submit }));
 
     expect(await screen.findByText(messages.validation.consentRequired)).toBeDefined();
@@ -248,6 +249,7 @@ describe("LeadWizard", () => {
 
     await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
     await user.type(screen.getByLabelText(label(messages.publish.phoneLabel)), "611223344");
+    await user.type(screen.getByLabelText(label(messages.publish.emailLabel)), "ana@example.com");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: messages.publish.submit }));
 
@@ -267,7 +269,7 @@ describe("LeadWizard", () => {
     expect(await screen.findByText(messages.publish.successTitle)).toBeDefined();
   });
 
-  it("sends no email field when the client leaves it empty", async () => {
+  it("blocks submission without an email and does not send an SMS", async () => {
     const user = userEvent.setup();
     renderWithIntl(<LeadWizard categories={CATEGORIES} />);
     await fillUpToContactStep(user);
@@ -277,8 +279,9 @@ describe("LeadWizard", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: messages.publish.submit }));
 
-    await waitFor(() => expect(createLead).toHaveBeenCalled());
-    expect(createLead.mock.calls[0]?.[0]).toMatchObject({ client_email: null });
+    expect(await screen.findAllByText(messages.validation.emailRequired)).not.toHaveLength(0);
+    expect(startPhoneVerification).not.toHaveBeenCalled();
+    expect(createLead).not.toHaveBeenCalled();
   });
 
   it("shows a translated message when the API rejects the request", async () => {
@@ -293,6 +296,7 @@ describe("LeadWizard", () => {
 
     await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
     await user.type(screen.getByLabelText(label(messages.publish.phoneLabel)), "611223344");
+    await user.type(screen.getByLabelText(label(messages.publish.emailLabel)), "ana@example.com");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: messages.publish.submit }));
 
@@ -329,6 +333,10 @@ describe("LeadWizard", () => {
       renderWithIntl(<LeadWizard categories={CATEGORIES} />);
       await fillUpToContactStep(user);
       await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
+      await user.type(
+        screen.getByLabelText(label(messages.publish.emailLabel)),
+        "ana@example.com",
+      );
       await user.click(screen.getByRole("checkbox"));
 
       await submitContact(user, "611223344");
@@ -350,6 +358,10 @@ describe("LeadWizard", () => {
       renderWithIntl(<LeadWizard categories={CATEGORIES} />);
       await fillUpToContactStep(user);
       await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
+      await user.type(
+        screen.getByLabelText(label(messages.publish.emailLabel)),
+        "ana@example.com",
+      );
       await user.click(screen.getByRole("checkbox"));
       await submitContact(user, "611223344");
 
@@ -365,6 +377,10 @@ describe("LeadWizard", () => {
       renderWithIntl(<LeadWizard categories={CATEGORIES} />);
       await fillUpToContactStep(user);
       await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
+      await user.type(
+        screen.getByLabelText(label(messages.publish.emailLabel)),
+        "ana@example.com",
+      );
       await user.click(screen.getByRole("checkbox"));
       await submitContact(user, "611223344");
       await screen.findByLabelText(label(messages.publish.phoneCodeLabel));
@@ -394,6 +410,7 @@ describe("LeadWizard: errores de formulario", () => {
     await fillUpToContactStep(user);
     await user.type(screen.getByLabelText(label(messages.publish.nameLabel)), "Ana Lopez");
     await user.type(screen.getByLabelText(label(messages.publish.phoneLabel)), "611223344");
+    await user.type(screen.getByLabelText(label(messages.publish.emailLabel)), "ana@example.com");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: messages.publish.submit }));
   }

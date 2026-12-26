@@ -1,0 +1,16 @@
+{#- Etiquetas de los codigos de una solicitud (mismos textos que la web, messages/es.json). -#}
+{%- set PROPERTY_TYPES = {
+  "flat": "Piso",
+  "house": "Casa o chalet",
+  "commercial": "Local comercial",
+  "office": "Oficina",
+  "community": "Comunidad de vecinos",
+  "industrial": "Nave o industrial",
+  "land": "Terreno o exterior",
+} -%}
+{%- set SCHEDULES = {
+  "asap": "Lo antes posible",
+  "within_weeks": "En 2-4 semanas",
+  "within_months": "En 1-3 meses",
+  "gathering_quotes": "Solo estoy pidiendo precios",
+} -%}

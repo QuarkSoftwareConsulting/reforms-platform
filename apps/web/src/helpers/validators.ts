@@ -14,6 +14,8 @@ import { taxIdKind } from "@/helpers/taxId";
 export const MIN_DESCRIPTION_LENGTH = 20;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_PHOTOS = 8;
+export const MAX_PROFILE_CATEGORIES = 12;
+export const MAX_PROFILE_SERVICES = 100;
 export const MAX_SERVICES_PER_LEAD = 10;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_PHOTO_TYPES = [
@@ -70,6 +72,14 @@ export const optionalEmail = z
   .union([z.literal(""), z.string().trim().email("emailFormat")])
   .transform((value) => (value === "" ? null : value.toLowerCase()));
 
+/** Email obligatorio: el formulario publico lo necesita para avisar al cliente. */
+export const requiredEmail = z
+  .string()
+  .trim()
+  .min(1, "emailRequired")
+  .email("emailFormat")
+  .transform((value) => value.toLowerCase());
+
 export const leadStepCategorySchema = z.object({
   categoryId: z.string().uuid("categoryRequired"),
   // Opcionales: el cliente puede no encontrar su servicio exacto en el catalogo.
@@ -91,7 +101,7 @@ export const leadStepDetailsSchema = z.object({
 export const leadStepContactSchema = z.object({
   clientName: z.string().trim().min(2, "nameTooShort").max(200, "nameTooLong"),
   clientPhone: phoneNumber,
-  clientEmail: optionalEmail,
+  clientEmail: requiredEmail,
   // El consentimiento no es un campo mas: sin el no hay base legal para publicar.
   consentAccepted: z.literal(true, {
     errorMap: () => ({ message: "consentRequired" }),
@@ -144,8 +154,8 @@ export const professionalProfileSchema = z
     categoryIds: z
       .array(z.string().uuid())
       .min(1, "categoriesRequired")
-      .max(12, "tooManyCategories"),
-    serviceIds: z.array(z.string().uuid()).max(100),
+      .max(MAX_PROFILE_CATEGORIES, "tooManyCategories"),
+    serviceIds: z.array(z.string().uuid()).max(MAX_PROFILE_SERVICES, "tooManyProfileServices"),
     // Los datos de alta son opcionales al guardar: se exigen al enviar a revision.
     professionalType: z.enum(PROFESSIONAL_TYPES).nullable(),
     legalName: optionalText(200, "legalNameTooLong"),
@@ -156,6 +166,7 @@ export const professionalProfileSchema = z
       .refine((value) => value === null || taxIdKind(value) !== null, "taxIdInvalid"),
     address: optionalText(300, "addressTooLong"),
     workPhotoKeys: z.array(z.string()).max(MAX_WORK_PHOTOS, "tooManyWorkPhotos"),
+    dailyDigestEnabled: z.boolean().default(false),
   })
   .refine(
     (values) =>

@@ -8,7 +8,7 @@ HTTP ni Stripe.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.domain.exceptions import (
@@ -26,6 +26,8 @@ from app.domain.exceptions import (
 from app.domain.models.enums import LeadSource, LeadStatus, ProjectSchedule, PropertyType
 from app.domain.models.pricing import assert_same_currency, assert_sellable_price
 from app.domain.value_objects import Coordinates, Email, Money, PhoneNumber, PostalCode
+
+CLIENT_NOTICE_DELAY = timedelta(hours=24)
 
 MIN_DESCRIPTION_LENGTH = 20
 MAX_DESCRIPTION_LENGTH = 4000
@@ -187,6 +189,12 @@ class Lead:
     def is_closed(self) -> bool:
         """Agotado: sigue visible en el explorador como "Cerrado", sin compra posible."""
         return self.status is LeadStatus.EXHAUSTED
+
+    @property
+    def client_notice_cutoff(self) -> datetime | None:
+        if self.published_at is None:
+            return None
+        return self.published_at + CLIENT_NOTICE_DELAY
 
     @property
     def remaining_slots(self) -> int:

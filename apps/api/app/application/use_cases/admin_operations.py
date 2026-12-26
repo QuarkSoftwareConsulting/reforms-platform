@@ -257,10 +257,10 @@ class ListAdminPurchases:
         normalized = AdminPurchaseFilters(
             status=query.status,
             professional_id=query.professional_id,
-            created_from=_day_start(query.from_day, zone) if query.from_day else None,
+            created_from=day_start(query.from_day, zone) if query.from_day else None,
             # El dia final entra entero: el limite es la medianoche siguiente, exclusiva.
             created_to=(
-                _day_start(query.to_day + timedelta(days=1), zone) if query.to_day else None
+                day_start(query.to_day + timedelta(days=1), zone) if query.to_day else None
             ),
             limit=min(max(query.limit, 1), MAX_PAGE_SIZE),
             offset=max(query.offset, 0),
@@ -324,8 +324,8 @@ class GetMetricsTimeseries:
             raise ValidationError("La fecha inicial debe ser anterior a la final")
         if (last - first).days + 1 > MAX_TIMESERIES_DAYS:
             raise ValidationError(f"El rango maximo es de {MAX_TIMESERIES_DAYS} dias")
-        range_start = _day_start(first, zone)
-        range_end = _day_start(last + timedelta(days=1), zone)
+        range_start = day_start(first, zone)
+        range_end = day_start(last + timedelta(days=1), zone)
 
         leads = {
             row.day: row
@@ -365,6 +365,6 @@ class GetMetricsTimeseries:
         return MetricsTimeseries(start=first, end=last, timezone=self.timezone, points=points)
 
 
-def _day_start(day: date, zone: ZoneInfo) -> datetime:
+def day_start(day: date, zone: ZoneInfo) -> datetime:
     """Medianoche de `day` en `zone`, con zona: nunca un instante sin zona horaria."""
     return datetime.combine(day, time.min, tzinfo=zone)

@@ -1,0 +1,16 @@
+{#- Labels for a request's codes (same texts as the web, messages/en.json). -#}
+{%- set PROPERTY_TYPES = {
+  "flat": "Flat",
+  "house": "House",
+  "commercial": "Commercial premises",
+  "office": "Office",
+  "community": "Residents' community",
+  "industrial": "Industrial unit",
+  "land": "Land or outdoor",
+} -%}
+{%- set SCHEDULES = {
+  "asap": "As soon as possible",
+  "within_weeks": "In 2-4 weeks",
+  "within_months": "In 1-3 months",
+  "gathering_quotes": "Just gathering quotes",
+} -%}

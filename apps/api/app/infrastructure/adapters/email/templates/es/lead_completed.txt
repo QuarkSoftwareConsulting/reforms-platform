@@ -1,0 +1,10 @@
+{% from "es/_professional_labels.txt" import PROFESSIONAL_TYPES -%}
+Hola, {{ client_first_name }}.
+
+{% if individual %}Un profesional ha comprado tu solicitud «{{ lead_title }}». Estos son sus datos:{% else %}Estos son los profesionales que compraron tu solicitud «{{ lead_title }}» durante las primeras 24 horas:{% endif %}
+
+{% for pro in professionals %}
+- {{ pro.name }}{% if pro.type %} · {{ PROFESSIONAL_TYPES.get(pro.type, pro.type) }}{% endif %} · Móvil: {{ pro.phone }}
+{% endfor %}
+
+Voy a Reformar

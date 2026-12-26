@@ -19,9 +19,12 @@ export function isAppLocale(value: string): value is AppLocale {
 export const routes = {
   home: "",
   publish: "/publicar",
+  availableJobs: "/trabajos",
   guaranteesPolicy: "/politica-de-garantias-y-devoluciones",
+  // El resumen diario enlaza aqui; el backend lo repite en `WEB_LEADS_PATH`.
   projects: "/proyectos",
   myContacts: "/mis-contactos",
+  // El resumen diario enlaza aqui; el backend lo repite en `WEB_PROFILE_PATH`.
   profile: "/perfil",
   subscription: "/suscripcion",
   login: "/login",
@@ -29,6 +32,8 @@ export const routes = {
   forgotPassword: "/recuperar-contrasena",
   // Destino de los enlaces de los correos de cuenta: el backend lo repite en `ACTION_PATH`.
   accountAction: "/cuenta/accion",
+  // Destino del enlace de baja del resumen diario; el backend lo repite en `WEB_UNSUBSCRIBE_PATH`.
+  unsubscribeDigest: "/baja-resumen",
   admin: "/admin",
 } as const;
 

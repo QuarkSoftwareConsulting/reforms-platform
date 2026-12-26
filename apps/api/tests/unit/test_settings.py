@@ -26,6 +26,8 @@ class TestPaymentSecrets:
             "email_backend": "sendgrid",
             "sendgrid_api_key": "SG.test-key-not-real",
             "email_from_address": "avisos@example.com",
+            "public_api_url": "https://api.voyareformar.example",
+            "unsubscribe_token_secret": "x" * 32,
             "stripe_secret_key": "sk_live_realkey123456",
             "stripe_webhook_secret": "whsec_realsecret123456",
             "firebase_project_id": "reforma-hub",
@@ -109,6 +111,8 @@ class TestPublicWebUrl:
             email_backend="sendgrid",
             sendgrid_api_key="SG.test-key-not-real",
             email_from_address="avisos@example.com",
+            public_api_url="https://api.staging.voyareformar.example",
+            unsubscribe_token_secret="x" * 32,
         ).assert_production_ready()
 
     @pytest.mark.parametrize("environment", ["development", "test"])
@@ -137,8 +141,50 @@ class TestEmailBackend:
             email_backend="sendgrid",
             sendgrid_api_key="SG.test-key-not-real",
             email_from_address="avisos@example.com",
+            public_api_url="https://api.staging.voyareformar.example",
+            unsubscribe_token_secret="x" * 32,
         ).assert_production_ready()
 
     @pytest.mark.parametrize("environment", ["development", "test"])
     def test_local_environments_may_leave_it_disabled(self, environment: str) -> None:
         Settings(environment=environment, email_backend="disabled").assert_production_ready()
+
+
+# THIS ARE TEST VALUES, DO NOT USE THEM IN PRODUCTION
+STAGING = {
+    "environment": "staging",
+    "public_web_url": "https://staging.voyareformar.example",
+    "email_backend": "sendgrid",
+    "sendgrid_api_key": "SG.test-key-not-real",
+    "email_from_address": "avisos@example.com",
+}
+API_URL = "https://api.staging.voyareformar.example"
+
+
+def staging(**overrides: str) -> Settings:
+    # Sin `.env`: un `.env` local no puede completar lo que el test no dice.
+    return Settings(_env_file=None, **{**STAGING, **overrides})  # type: ignore[arg-type]
+
+
+class TestUnsubscribeLinks:
+    """Un enlace de baja firmado con la clave de desarrollo lo podria fabricar cualquiera."""
+
+    def test_staging_needs_its_own_long_secret(self) -> None:
+        settings = staging(public_api_url=API_URL, unsubscribe_token_secret="corta")
+        with pytest.raises(RuntimeError, match="UNSUBSCRIBE_TOKEN_SECRET"):
+            settings.assert_production_ready()
+
+    @pytest.mark.parametrize("url", ["http://localhost:8010", "http://api.example.com", ""])
+    def test_a_local_or_insecure_api_url_is_refused(self, url: str) -> None:
+        settings = staging(public_api_url=url, unsubscribe_token_secret="x" * 32)
+        with pytest.raises(RuntimeError, match="PUBLIC_API_URL"):
+            settings.assert_production_ready()
+
+    def test_staging_accepts_a_real_secret_and_https_api(self) -> None:
+        staging(public_api_url=API_URL, unsubscribe_token_secret="x" * 32).assert_production_ready()
+
+    @pytest.mark.parametrize("environment", ["development", "test"])
+    def test_local_environments_may_leave_it_empty(self, environment: str) -> None:
+        Settings(
+            _env_file=None, environment=environment, unsubscribe_token_secret=""
+        ).assert_production_ready()

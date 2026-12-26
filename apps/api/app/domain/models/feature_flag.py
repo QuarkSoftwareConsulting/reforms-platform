@@ -10,6 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+AI_ASSISTANTS_FLAG = "admin.ai-assistants"
+"""Conectar asistentes de chat (MCP) y sus tokens de acceso. Apagada: ni panel ni /mcp."""
+
 
 class FlagEnvironment(StrEnum):
     DEV = "dev"

@@ -1,0 +1,6 @@
+{#- Etiquetas del tipo de alta del profesional (mismos textos que la web, messages/es.json). -#}
+{%- set PROFESSIONAL_TYPES = {
+  "self_employed": "Autónomo",
+  "company": "Empresa",
+  "independent": "Trabajador independiente",
+} -%}

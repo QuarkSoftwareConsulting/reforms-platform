@@ -81,6 +81,8 @@ from app.infrastructure.api.schemas.leads import (
     CategoryOut,
     ClientContactOut,
     CreateLeadOut,
+    GuestLeadListOut,
+    GuestLeadOut,
     LeadDetailOut,
     LeadListOut,
     LeadPublicOut,
@@ -258,6 +260,28 @@ def lead_list_item_out(
     )
 
 
+def guest_lead_list_out(result: LeadListResult, *, locale: str) -> GuestLeadListOut:
+    return GuestLeadListOut(
+        items=[
+            GuestLeadOut(
+                id=item.lead.id,
+                category_name=category_out(item.category, locale).name,
+                service_names=[
+                    service_out(service, locale).name
+                    for service in item.category.services
+                    if service.id in item.lead.service_ids
+                ],
+                city=item.lead.city,
+                price=money_out(item.price),
+            )
+            for item in result.items
+        ],
+        total=result.total,
+        limit=result.limit,
+        offset=result.offset,
+    )
+
+
 def lead_list_out(result: LeadListResult, *, storage: StoragePort, locale: str) -> LeadListOut:
     urls = public_urls(storage, (k for item in result.items for k in item.lead.photo_keys))
     return LeadListOut(
@@ -373,6 +397,7 @@ def professional_out(
             rejection_reason=professional.rejection_reason,
             missing=professional.missing_for_review(),
         ),
+        daily_digest_enabled=professional.daily_digest_enabled,
     )
 
 

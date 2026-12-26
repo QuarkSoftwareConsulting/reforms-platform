@@ -172,11 +172,19 @@ describe("lead form schema", () => {
     }
   });
 
-  it("treats an empty email as absent rather than invalid", () => {
+  it("requires the email, with its own message", () => {
     const result = leadFormSchema.safeParse({ ...valid, clientEmail: "" });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.clientEmail).toBeNull();
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("emailRequired");
+    }
+  });
+
+  it("still rejects a malformed email", () => {
+    const result = leadFormSchema.safeParse({ ...valid, clientEmail: "ana@" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("emailFormat");
     }
   });
 });

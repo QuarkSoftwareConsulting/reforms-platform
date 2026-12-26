@@ -171,6 +171,11 @@ class Professional:
     reviewed_at: datetime | None = None
     rejection_reason: str | None = None
 
+    # --- Avisos ---
+    daily_digest_enabled: bool = False
+    """Recibe el resumen diario de solicitudes nuevas. Desactivado por defecto (decision D5):
+    cada profesional lo activa desde su perfil."""
+
     def __post_init__(self) -> None:
         self.business_name = self.business_name.strip()
         if not self.business_name:

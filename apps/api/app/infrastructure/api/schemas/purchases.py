@@ -42,6 +42,30 @@ class ReleasedReservationsOut(ApiModel):
     released: int
 
 
+class DailyDigestReportOut(ApiModel):
+    """Solo contadores. Los correos los entrega despues `send-notifications`."""
+
+    queued: int
+    skipped: int
+    failed: int
+
+
+class ClientNoticeReportOut(ApiModel):
+    """Solo contadores: ni leads ni clientes salen por el endpoint interno."""
+
+    queued: int
+    skipped: int
+    failed: int
+
+
+class DeliveredEmailsOut(ApiModel):
+    """Solo contadores: ni ids ni destinatarios salen por el endpoint interno."""
+
+    sent: int
+    retrying: int
+    failed: int
+
+
 class WebhookAckOut(ApiModel):
     received: bool
     handled: bool

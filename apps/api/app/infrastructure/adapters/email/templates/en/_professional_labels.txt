@@ -1,0 +1,6 @@
+{#- Labels for the professional type (same texts as the web, messages/en.json). -#}
+{%- set PROFESSIONAL_TYPES = {
+  "self_employed": "Self-employed",
+  "company": "Company",
+  "independent": "Independent worker",
+} -%}

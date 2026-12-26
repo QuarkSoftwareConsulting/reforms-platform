@@ -39,6 +39,7 @@ from app.application.ports import (
 )
 from app.application.use_cases.account_access import require_active, require_active_account
 from app.application.use_cases.credit_ledger import CreditLedgerService
+from app.application.use_cases.lead_completed_notice import NotifyClientOfPurchase
 from app.domain.exceptions import (
     CategoryNotFoundError,
     LeadNotFoundError,
@@ -60,6 +61,7 @@ class StartLeadPurchase:
     clock: ClockPort
     ids: IdGeneratorPort
     uow: UnitOfWork
+    purchase_notice: NotifyClientOfPurchase
     web_base_url: str
     reservation_ttl_minutes: int = 30
     """Lo que dura la sesion de pago en la pasarela."""
@@ -167,6 +169,7 @@ class StartLeadPurchase:
                 lead.register_paid_purchase()
                 await self.purchases.update(purchase)
                 await self.leads.update(lead)
+                await self.purchase_notice.execute(lead, purchase)
 
         if purchase.is_covered_by_credit:
             return StartPurchaseResult(

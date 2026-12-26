@@ -1,3 +1,9 @@
+from app.application.use_cases.access_tokens import (
+    AuthenticateAccessToken,
+    IssueAccessToken,
+    ListAccessTokens,
+    RevokeAccessToken,
+)
 from app.application.use_cases.admin_catalog import (
     CreateCategory,
     CreateService,
@@ -35,12 +41,27 @@ from app.application.use_cases.auth_emails import (
 )
 from app.application.use_cases.create_lead import CreateLead
 from app.application.use_cases.credit_ledger import CreditLedgerService
-from app.application.use_cases.feature_flags import ListFeatureFlags
+from app.application.use_cases.daily_digest import (
+    DigestReport,
+    SendDailyDigest,
+    UnsubscribeFromDailyDigest,
+)
+from app.application.use_cases.email_outbox import (
+    DeliverPendingEmails,
+    DeliveryReport,
+    EmailOutbox,
+)
+from app.application.use_cases.feature_flags import IsFeatureEnabled, ListFeatureFlags
 from app.application.use_cases.get_lead_detail import GetLeadDetail
 from app.application.use_cases.get_lowest_lead_price import GetLowestLeadPrice
 from app.application.use_cases.handle_payment_event import (
     HandlePaymentEvent,
     PaymentEventOutcome,
+)
+from app.application.use_cases.lead_completed_notice import (
+    ClientNoticeReport,
+    NotifyClientOfPurchase,
+    SendClientLeadNotices,
 )
 from app.application.use_cases.list_categories import ListCategories
 from app.application.use_cases.list_leads import ListLeads
@@ -80,6 +101,7 @@ from app.application.use_cases.sync_professional_profile import (
 )
 from app.application.use_cases.user_roles import (
     ChangeUserRole,
+    CountAdminUsers,
     ListAdminUsers,
     ListUserRoleEvents,
 )
@@ -91,8 +113,11 @@ __all__ = [
     "ApplySubscriptionEvent",
     "ApproveProfessional",
     "AuthEmailLimits",
+    "AuthenticateAccessToken",
     "ChangeLeadAvailability",
     "ChangeUserRole",
+    "ClientNoticeReport",
+    "CountAdminUsers",
     "CreateCategory",
     "CreateLead",
     "CreateService",
@@ -100,6 +125,10 @@ __all__ = [
     "DeleteCategory",
     "DeleteService",
     "DeliverPasswordReset",
+    "DeliverPendingEmails",
+    "DeliveryReport",
+    "DigestReport",
+    "EmailOutbox",
     "GetAdminMetrics",
     "GetCategoryForAdmin",
     "GetLandingServiceImage",
@@ -111,6 +140,9 @@ __all__ = [
     "GetProfessionalProfile",
     "GetVerificationDossier",
     "HandlePaymentEvent",
+    "IsFeatureEnabled",
+    "IssueAccessToken",
+    "ListAccessTokens",
     "ListAdminLeads",
     "ListAdminProfessionals",
     "ListAdminPurchases",
@@ -123,6 +155,7 @@ __all__ = [
     "ListMyPurchases",
     "ListUserRoleEvents",
     "MarkPurchaseForReview",
+    "NotifyClientOfPurchase",
     "OpenBillingPortal",
     "OriginLimit",
     "PasswordResetRequest",
@@ -135,6 +168,9 @@ __all__ = [
     "RequestPasswordReset",
     "RequestPhotoUpload",
     "RequestProfessionalUpload",
+    "RevokeAccessToken",
+    "SendClientLeadNotices",
+    "SendDailyDigest",
     "SendEmailVerification",
     "SetLeadPrice",
     "SetSubscriptionPrice",
@@ -144,6 +180,7 @@ __all__ = [
     "SubmitForReview",
     "SubscriptionPricing",
     "SyncUserFromIdentity",
+    "UnsubscribeFromDailyDigest",
     "UpdateCategory",
     "UpdateService",
     "UploadPurpose",

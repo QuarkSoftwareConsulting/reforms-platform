@@ -20,6 +20,7 @@ from app.domain.models import (
     Category,
     LeadSource,
     LeadStatus,
+    PersonalAccessToken,
     PurchaseStatus,
     UserRole,
     VerificationStatus,
@@ -28,6 +29,8 @@ from app.domain.value_objects import Money
 from app.infrastructure.api import serializers
 from app.infrastructure.api.dependencies import AdminDep, ContainerDep, LocaleDep
 from app.infrastructure.api.schemas.admin import (
+    AccessTokenListOut,
+    AccessTokenOut,
     AdminCategoryOut,
     AdminCreateLeadIn,
     AdminLeadListOut,
@@ -39,7 +42,9 @@ from app.infrastructure.api.schemas.admin import (
     AdminServiceOut,
     AdminUserListOut,
     AdminUserOut,
+    CreateAccessTokenIn,
     CreateCategoryIn,
+    CreatedAccessTokenOut,
     CreateServiceIn,
     LeadPricingOut,
     MetricsTimeseriesOut,
@@ -616,3 +621,50 @@ async def delete_service(
     category_id: UUID, service_id: UUID, container: ContainerDep, _: AdminDep
 ) -> None:
     await container.delete_service.execute(category_id=category_id, service_id=service_id)
+
+
+# ------------------------------------------------------ Tokens de acceso ----
+# Para conectar un asistente de chat al servidor MCP. Cada admin ve y revoca solo los
+# suyos: el token actua con sus permisos.
+
+
+def _access_token_out(token: PersonalAccessToken) -> AccessTokenOut:
+    return AccessTokenOut(
+        id=token.id,
+        name=token.name,
+        prefix=token.prefix,
+        created_at=token.created_at,
+        expires_at=token.expires_at,
+        last_used_at=token.last_used_at,
+        revoked_at=token.revoked_at,
+    )
+
+
+@router.get("/access-tokens", response_model=AccessTokenListOut, summary="Mis tokens de acceso")
+async def list_access_tokens(container: ContainerDep, admin: AdminDep) -> AccessTokenListOut:
+    tokens = await container.list_access_tokens.execute(user_id=admin.id)
+    return AccessTokenListOut(items=[_access_token_out(token) for token in tokens])
+
+
+@router.post(
+    "/access-tokens",
+    response_model=CreatedAccessTokenOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un token de acceso para un asistente de chat",
+)
+async def create_access_token(
+    payload: CreateAccessTokenIn, container: ContainerDep, admin: AdminDep
+) -> CreatedAccessTokenOut:
+    issued = await container.issue_access_token.execute(
+        user_id=admin.id, name=payload.name, days=payload.expires_in_days
+    )
+    return CreatedAccessTokenOut(token=_access_token_out(issued.token), secret=issued.secret)
+
+
+@router.delete(
+    "/access-tokens/{token_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revocar un token de acceso",
+)
+async def revoke_access_token(token_id: UUID, container: ContainerDep, admin: AdminDep) -> None:
+    await container.revoke_access_token.execute(user_id=admin.id, token_id=token_id)

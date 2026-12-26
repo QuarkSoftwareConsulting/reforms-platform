@@ -21,6 +21,8 @@ from app.domain.models import (
     Lead,
     LeadSource,
     LeadStatus,
+    OutboundEmail,
+    PersonalAccessToken,
     Professional,
     ProfessionalAccount,
     Purchase,
@@ -62,6 +64,15 @@ class LeadSearchFilters:
     En esos oficios solo ve las solicitudes de sus servicios o las que no indican
     ninguno; en el resto, todas. Sin servicios elegidos no se restringe nada.
     """
+    created_from: datetime | None = None
+    """Solo solicitudes publicadas desde este instante (incluido)."""
+    created_before: datetime | None = None
+    """Solo solicitudes publicadas antes de este instante (excluido)."""
+    open_only: bool = False
+    """Excluye las agotadas: sin plaza no hay nada que ofrecer (resumen diario)."""
+    exclude_purchased_by: UUID | None = None
+    """Excluye las que este profesional ya compro y pago (resumen diario). Una reserva
+    sin pagar no cuenta: la solicitud sigue saliendo."""
     limit: int = 20
     offset: int = 0
 
@@ -134,6 +145,10 @@ class AdminUserFilters:
     role: UserRole | None = None
     verification_status: VerificationStatus | None = None
     """Solo usuarios con perfil profesional en ese estado del alta."""
+    created_from: datetime | None = None
+    """Alta en la plataforma desde este instante, incluido."""
+    created_to: datetime | None = None
+    """Alta en la plataforma antes de este instante, excluido."""
     limit: int = 20
     offset: int = 0
 
@@ -194,6 +209,21 @@ class LeadRepositoryPort(ABC):
         """Leads creados por dia en `[start, end)`, agrupados en la zona `tz`.
 
         Solo devuelve los dias con datos; `amount_by_currency` va vacio.
+        """
+
+    @abstractmethod
+    async def list_awaiting_client_notice(
+        self,
+        *,
+        published_until: datetime,
+        notice_kind: str,
+        limit: int,
+        after: tuple[datetime, UUID] | None = None,
+    ) -> list[tuple[datetime, UUID]]:
+        """Leads que esperan el aviso al cliente de las 24 h (issue #83), los mas viejos antes.
+
+        Publicados hasta `published_until`, con email, una compra pagada en sus primeras
+        24 h y sin resumen en la cola. `after` es el cursor (publicacion, id).
         """
 
 
@@ -260,6 +290,12 @@ class PurchaseRepositoryPort(ABC):
     ) -> list[Purchase]: ...
 
     @abstractmethod
+    async def list_paid_for_lead_before(
+        self, lead_id: UUID, *, paid_before: datetime
+    ) -> list[Purchase]:
+        """Compras pagadas antes del corte, ordenadas por fecha de pago e id."""
+
+    @abstractmethod
     async def paid_metrics(self) -> PaidPurchaseMetrics: ...
 
     @abstractmethod
@@ -276,6 +312,30 @@ class PurchaseRepositoryPort(ABC):
 
     @abstractmethod
     async def count_admin(self, filters: AdminPurchaseFilters) -> int: ...
+
+
+class AccessTokenRepositoryPort(ABC):
+    """Tokens personales de acceso. Solo guarda el hash del secreto."""
+
+    @abstractmethod
+    async def add(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def update(self, token: PersonalAccessToken) -> PersonalAccessToken: ...
+
+    @abstractmethod
+    async def get_by_hash(self, token_hash: str) -> PersonalAccessToken | None: ...
+
+    @abstractmethod
+    async def get_for_user(self, token_id: UUID, user_id: UUID) -> PersonalAccessToken | None:
+        """`None` tambien si el token es de otro usuario: no se revela que existe."""
+
+    @abstractmethod
+    async def list_for_user(self, user_id: UUID) -> list[PersonalAccessToken]:
+        """Lo mas reciente primero, revocados y caducados incluidos."""
+
+    @abstractmethod
+    async def count_active(self, user_id: UUID, *, now: datetime) -> int: ...
 
 
 class UserRepositoryPort(ABC):
@@ -349,6 +409,15 @@ class ProfessionalRepositoryPort(ABC):
 
     @abstractmethod
     async def update(self, professional: Professional) -> Professional: ...
+
+    @abstractmethod
+    async def list_daily_digest_recipients(self) -> list[Professional]:
+        """Quienes tienen activado el resumen diario, con el alta aprobada y algun oficio.
+
+        Solo el alta aprobada puede comprar (F02), y sin oficios no hay nada que ofrecer.
+        El saldo y la deuda los comprueba el caso de uso con la cuenta. Orden estable (por
+        fecha de alta) para repartir el envio.
+        """
 
     @abstractmethod
     async def list_admin(
@@ -562,3 +631,26 @@ class SubscriptionPriceRepositoryPort(ABC):
     @abstractmethod
     async def current(self) -> SubscriptionPrice | None:
         """La mas reciente, o None si el admin aun no la ha fijado."""
+
+
+class OutboundEmailRepositoryPort(ABC):
+    """Cola de correos pendientes de entrega (outbox)."""
+
+    @abstractmethod
+    async def enqueue(self, email: OutboundEmail) -> bool:
+        """Guarda el correo y devuelve True si es nuevo.
+
+        False si ya habia uno con el mismo `(kind, business_key)`: no se toca el que
+        existe, este o no enviado. Es lo que impide avisar dos veces del mismo hecho.
+        """
+
+    @abstractmethod
+    async def claim_next_due(self, *, now: datetime) -> OutboundEmail | None:
+        """Bloquea el pendiente mas antiguo cuyo intento ya toca, saltando los bloqueados.
+
+        El bloqueo dura hasta el final de la transaccion: otra ejecucion del job no ve
+        este correo mientras se envia, y no espera por el, coge el siguiente.
+        """
+
+    @abstractmethod
+    async def update(self, email: OutboundEmail) -> OutboundEmail: ...

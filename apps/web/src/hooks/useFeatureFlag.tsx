@@ -32,6 +32,11 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   return <FeatureFlagsContext.Provider value={flags}>{children}</FeatureFlagsContext.Provider>;
 }
 
+/** Todas las flags cargadas, para filtrar listas (pestanas, menus) sin un hook por elemento. */
+export function useFeatureFlags(): FeatureFlags {
+  return useContext(FeatureFlagsContext);
+}
+
 /**
  * Si la flag esta encendida en este entorno. Una que no existe en la tabla cuenta como
  * apagada: lo nuevo nace oculto hasta que alguien lo enciende.

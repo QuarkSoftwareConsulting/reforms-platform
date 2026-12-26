@@ -7,6 +7,7 @@ recarga: una cuenta inactiva puede ver solicitudes, pero no comprarlas.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -18,8 +19,24 @@ from app.application.ports import (
     ProfessionalRepositoryPort,
 )
 from app.domain.exceptions import ProfessionalNotFoundError
+from app.domain.models import Category, Professional
 
 MAX_PAGE_SIZE = 50
+
+
+def restricted_category_ids(
+    professional: Professional, categories: Iterable[Category]
+) -> frozenset[UUID]:
+    """Oficios en los que el profesional eligio servicios concretos.
+
+    Unico sitio de esta regla: el explorador y el resumen diario tienen que ofrecerle
+    exactamente las mismas solicitudes.
+    """
+    return frozenset(
+        category.id
+        for category in categories
+        if any(s.id in professional.service_ids for s in category.services)
+    )
 
 
 @dataclass(slots=True)
@@ -50,11 +67,7 @@ class ListLeads:
             return LeadListResult(items=[], total=0, limit=limit, offset=offset)
 
         categories = {c.id: c for c in await self.categories.get_many(selected)}
-        restricted = frozenset(
-            category.id
-            for category in categories.values()
-            if any(s.id in professional.service_ids for s in category.services)
-        )
+        restricted = restricted_category_ids(professional, categories.values())
         filters = LeadSearchFilters(
             category_ids=selected,
             center=professional.base_coordinates,
@@ -65,6 +78,26 @@ class ListLeads:
             offset=max(offset, 0),
         )
 
+        return await self._page(filters, categories, professional_id)
+
+    async def browse_available(self, *, limit: int, offset: int) -> LeadListResult:
+        categories = {c.id: c for c in await self.categories.list_active()}
+        if not categories:
+            return LeadListResult(items=[], total=0, limit=limit, offset=offset)
+        filters = LeadSearchFilters(
+            category_ids=set(categories),
+            open_only=True,
+            limit=min(limit, MAX_PAGE_SIZE),
+            offset=max(offset, 0),
+        )
+        return await self._page(filters, categories)
+
+    async def _page(
+        self,
+        filters: LeadSearchFilters,
+        categories: dict[UUID, Category],
+        professional_id: UUID | None = None,
+    ) -> LeadListResult:
         rows = await self.leads.search(filters, requester_professional_id=professional_id)
         total = await self.leads.count(filters)
 

@@ -255,6 +255,12 @@ class InvalidEmailError(ValidationError):
     code = "INVALID_EMAIL"
 
 
+class ClientEmailRequiredError(ValidationError):
+    """Un lead organico necesita el email del cliente (para avisarle de las compras)."""
+
+    code = "CLIENT_EMAIL_REQUIRED"
+
+
 class InvalidPostalCodeError(ValidationError):
     """El codigo postal no tiene un formato valido."""
 
@@ -366,6 +372,13 @@ class EmailDeliveryUnavailableError(DomainError):
     status = 503
 
 
+class InvalidUnsubscribeTokenError(DomainError):
+    """El enlace de baja no es valido: esta incompleto, manipulado o no es de ese aviso."""
+
+    code = "INVALID_UNSUBSCRIBE_TOKEN"
+    status = 400
+
+
 class TooManyAuthEmailsError(DomainError):
     """Demasiados correos de cuenta pedidos. Prueba de nuevo mas tarde."""
 
@@ -410,7 +423,29 @@ class LastAdminError(DomainError):
     status = 409
 
 
+class FeatureDisabledError(NotFoundError):
+    """Esta funcionalidad no esta disponible."""
+
+    code = "FEATURE_DISABLED"
+
+
+class AccessTokenNotFoundError(NotFoundError):
+    """El token de acceso no existe o no es tuyo."""
+
+    code = "ACCESS_TOKEN_NOT_FOUND"
+
+
+class AccessTokenLimitError(DomainError):
+    """Has alcanzado el maximo de tokens de acceso activos: revoca alguno."""
+
+    code = "ACCESS_TOKEN_LIMIT"
+    status = 409
+    # `max` viaja en `details`: el frontend lo pone en el texto traducido.
+
+
 __all__ = [
+    "AccessTokenLimitError",
+    "AccessTokenNotFoundError",
     "AuthenticationError",
     "CannotChangeOwnRoleError",
     "CatalogImageTooLargeError",
@@ -420,6 +455,7 @@ __all__ = [
     "CatalogSlugTakenError",
     "CategoryMismatchError",
     "CategoryNotFoundError",
+    "ClientEmailRequiredError",
     "ClientNameRequiredError",
     "ConsentDateInFutureError",
     "ConsentRequiredError",
@@ -429,6 +465,7 @@ __all__ = [
     "DescriptionLengthError",
     "DomainError",
     "EmailDeliveryUnavailableError",
+    "FeatureDisabledError",
     "FeaturedServiceNeedsImageError",
     "InsufficientCreditError",
     "InvalidEmailError",
@@ -437,6 +474,7 @@ __all__ = [
     "InvalidSalePriceError",
     "InvalidServiceError",
     "InvalidTaxIdError",
+    "InvalidUnsubscribeTokenError",
     "LastAdminError",
     "LeadAlreadyPurchasedError",
     "LeadCapReachedError",

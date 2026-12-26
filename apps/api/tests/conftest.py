@@ -20,8 +20,10 @@ from app.application.use_cases import (
     ApplySubscriptionEvent,
     ApproveProfessional,
     AuthEmailLimits,
+    AuthenticateAccessToken,
     ChangeLeadAvailability,
     ChangeUserRole,
+    CountAdminUsers,
     CreateCategory,
     CreateLead,
     CreateService,
@@ -29,6 +31,8 @@ from app.application.use_cases import (
     DeleteCategory,
     DeleteService,
     DeliverPasswordReset,
+    DeliverPendingEmails,
+    EmailOutbox,
     GetAdminMetrics,
     GetCategoryForAdmin,
     GetLandingServiceImage,
@@ -40,6 +44,9 @@ from app.application.use_cases import (
     GetProfessionalProfile,
     GetVerificationDossier,
     HandlePaymentEvent,
+    IsFeatureEnabled,
+    IssueAccessToken,
+    ListAccessTokens,
     ListAdminLeads,
     ListAdminProfessionals,
     ListAdminPurchases,
@@ -52,6 +59,7 @@ from app.application.use_cases import (
     ListMyPurchases,
     ListUserRoleEvents,
     MarkPurchaseForReview,
+    NotifyClientOfPurchase,
     OpenBillingPortal,
     OriginLimit,
     RejectProfessional,
@@ -61,6 +69,9 @@ from app.application.use_cases import (
     RequestPasswordReset,
     RequestPhotoUpload,
     RequestProfessionalUpload,
+    RevokeAccessToken,
+    SendClientLeadNotices,
+    SendDailyDigest,
     SendEmailVerification,
     SetLeadPrice,
     SetSubscriptionPrice,
@@ -70,6 +81,7 @@ from app.application.use_cases import (
     SubmitForReview,
     SubscriptionPricing,
     SyncUserFromIdentity,
+    UnsubscribeFromDailyDigest,
     UpdateCategory,
     UpdateService,
     UpsertProfessionalProfile,
@@ -83,7 +95,7 @@ from app.domain.models import (
     User,
 )
 from app.domain.value_objects import Coordinates, Money, PostalCode
-from app.infrastructure.adapters.email import JinjaEmailTemplates
+from app.infrastructure.adapters.email import HmacUnsubscribeTokens, JinjaEmailTemplates
 from tests.factories import (
     BARCELONA,
     MADRID,
@@ -101,11 +113,13 @@ from tests.fakes import (
     FakePhoneVerifier,
     FakeStorage,
     FakeTokenVerifier,
+    InMemoryAccessTokenRepository,
     InMemoryCategoryRepository,
     InMemoryCreditLedgerRepository,
     InMemoryFeatureFlagRepository,
     InMemoryInvoiceRepository,
     InMemoryLeadRepository,
+    InMemoryOutboundEmailRepository,
     InMemoryPostalCodeRepository,
     InMemoryProcessedEventRepository,
     InMemoryProfessionalAccountRepository,
@@ -117,9 +131,12 @@ from tests.fakes import (
     InMemoryUnitOfWork,
     InMemoryUserRepository,
     SequentialIdGenerator,
+    SequentialSecrets,
 )
 
 WEB_URL = "https://reformahub.test"
+API_URL = "https://api.reformahub.test"
+UNSUBSCRIBE_SECRET = "test-unsubscribe-secret-0123456789abcdef"
 TOPUP = Money(1800, "EUR")
 ADMIN_TOPUP_PRICE_ID = "price_admin_topup"
 SMS_PER_ORIGIN = 3
@@ -163,7 +180,14 @@ class World:
         default_factory=InMemoryFeatureFlagRepository
     )
     rate_limiter: InMemoryRateLimiter = field(default_factory=InMemoryRateLimiter)
+    outbound_emails: InMemoryOutboundEmailRepository = field(
+        default_factory=InMemoryOutboundEmailRepository
+    )
     invoices: InMemoryInvoiceRepository = field(default_factory=InMemoryInvoiceRepository)
+    access_tokens: InMemoryAccessTokenRepository = field(
+        default_factory=InMemoryAccessTokenRepository
+    )
+    secrets: SequentialSecrets = field(default_factory=SequentialSecrets)
     private_storage: FakeStorage = field(
         default_factory=lambda: FakeStorage(base_url="https://private.test/reforma-hub")
     )
@@ -189,8 +213,14 @@ class World:
     handle_event: HandlePaymentEvent = field(init=False)
     my_purchases: ListMyPurchases = field(init=False)
     release_reservations: ReleaseExpiredReservations = field(init=False)
+    email_outbox: EmailOutbox = field(init=False)
+    deliver_emails: DeliverPendingEmails = field(init=False)
     sync_user: SyncUserFromIdentity = field(init=False)
     upsert_profile: UpsertProfessionalProfile = field(init=False)
+    unsubscribe_tokens: HmacUnsubscribeTokens = field(init=False)
+    unsubscribe_digest: UnsubscribeFromDailyDigest = field(init=False)
+    send_digest: SendDailyDigest = field(init=False)
+    send_client_notices: SendClientLeadNotices = field(init=False)
     get_profile: GetProfessionalProfile = field(init=False)
     list_categories: ListCategories = field(init=False)
     lowest_lead_price: GetLowestLeadPrice = field(init=False)
@@ -224,6 +254,11 @@ class World:
     change_user_role: ChangeUserRole = field(init=False)
     list_role_events: ListUserRoleEvents = field(init=False)
     list_admin_users: ListAdminUsers = field(init=False)
+    count_admin_users: CountAdminUsers = field(init=False)
+    issue_access_token: IssueAccessToken = field(init=False)
+    list_access_tokens: ListAccessTokens = field(init=False)
+    revoke_access_token: RevokeAccessToken = field(init=False)
+    authenticate_access_token: AuthenticateAccessToken = field(init=False)
     list_admin_purchases: ListAdminPurchases = field(init=False)
     metrics_timeseries: GetMetricsTimeseries = field(init=False)
 
@@ -303,6 +338,18 @@ class World:
             categories=self.categories,
             professionals=self.professionals,
         )
+        self.outbound_emails.uow = self.uow
+        self.email_outbox = EmailOutbox(emails=self.outbound_emails, clock=self.clock, ids=self.ids)
+        purchase_notice = NotifyClientOfPurchase(
+            purchases=self.purchases,
+            professionals=self.professionals,
+            outbox=self.email_outbox,
+            templates=templates,
+        )
+        self.leads.outbox_index = self.outbound_emails
+        self.send_client_notices = SendClientLeadNotices(
+            leads=self.leads, notifier=purchase_notice, clock=self.clock, uow=self.uow
+        )
         self.start_purchase = StartLeadPurchase(
             leads=self.leads,
             purchases=self.purchases,
@@ -314,6 +361,7 @@ class World:
             clock=self.clock,
             ids=self.ids,
             uow=self.uow,
+            purchase_notice=purchase_notice,
             web_base_url=WEB_URL,
             reservation_ttl_minutes=30,
         )
@@ -335,6 +383,7 @@ class World:
             chargebacks=ApplyChargeback(
                 accounts=self.accounts, ledger=self.ledger, credit=self.credit, clock=self.clock
             ),
+            purchase_notice=purchase_notice,
         )
         self.my_purchases = ListMyPurchases(
             purchases=self.purchases,
@@ -349,8 +398,29 @@ class World:
             uow=self.uow,
             credit=self.credit,
         )
+        self.deliver_emails = DeliverPendingEmails(
+            emails=self.outbound_emails, sender=self.email_sender, clock=self.clock, uow=self.uow
+        )
         self.sync_user = SyncUserFromIdentity(
             users=self.users, clock=self.clock, ids=self.ids, uow=self.uow
+        )
+        self.unsubscribe_tokens = HmacUnsubscribeTokens(secret=UNSUBSCRIBE_SECRET)
+        self.unsubscribe_digest = UnsubscribeFromDailyDigest(
+            tokens=self.unsubscribe_tokens, professionals=self.professionals, uow=self.uow
+        )
+        self.send_digest = SendDailyDigest(
+            professionals=self.professionals,
+            accounts=self.accounts,
+            users=self.users,
+            leads=self.leads,
+            categories=self.categories,
+            clock=self.clock,
+            uow=self.uow,
+            outbox=self.email_outbox,
+            templates=templates,
+            tokens=self.unsubscribe_tokens,
+            web_url=WEB_URL,
+            api_url=API_URL,
         )
         self.upsert_profile = UpsertProfessionalProfile(
             professionals=self.professionals,
@@ -502,6 +572,23 @@ class World:
             professionals=self.professionals,
             accounts=self.accounts,
             clock=self.clock,
+        )
+        self.count_admin_users = CountAdminUsers(users=self.users)
+        self.issue_access_token = IssueAccessToken(
+            tokens=self.access_tokens,
+            users=self.users,
+            secrets=self.secrets,
+            clock=self.clock,
+            ids=self.ids,
+            uow=self.uow,
+            feature=IsFeatureEnabled(flags=self.feature_flags, environment=FlagEnvironment.DEV),
+        )
+        self.list_access_tokens = ListAccessTokens(tokens=self.access_tokens)
+        self.revoke_access_token = RevokeAccessToken(
+            tokens=self.access_tokens, clock=self.clock, uow=self.uow
+        )
+        self.authenticate_access_token = AuthenticateAccessToken(
+            tokens=self.access_tokens, users=self.users, clock=self.clock, uow=self.uow
         )
         self.list_admin_purchases = ListAdminPurchases(
             purchases=self.purchases,

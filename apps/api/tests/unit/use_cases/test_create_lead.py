@@ -6,6 +6,7 @@ import pytest
 from app.application.dto import ConsentInput, CreateLeadInput
 from app.domain.exceptions import (
     CategoryNotFoundError,
+    ClientEmailRequiredError,
     ConsentRequiredError,
     DomainError,
     InvalidServiceError,
@@ -168,12 +169,45 @@ async def test_photos_keep_their_order(world: World, carpentry: Category) -> Non
     assert lead.public_view().photo_keys == ["z.jpg", "a.jpg"]
 
 
-async def test_lead_without_email_is_allowed(world: World, carpentry: Category) -> None:
+async def test_admin_lead_without_email_is_allowed(world: World, carpentry: Category) -> None:
+    # Los leads de campanas externas no siempre traen email.
     lead = await world.create_lead.execute(
-        lead_input(carpentry, client_email=None), source=LeadSource.ORGANIC
+        lead_input(
+            carpentry,
+            client_email=None,
+            consent=ConsentInput(
+                accepted=True, policy_version="2026-01-v1", channel="Meta Lead Ads"
+            ),
+        ),
+        source=LeadSource.ADMIN,
     )
     assert lead.contact.email is None
     assert lead.public_view().masked_email is None
+
+
+@pytest.mark.parametrize("email", [None, "", "   "])
+async def test_organic_lead_requires_the_client_email(
+    world: World, carpentry: Category, email: str | None
+) -> None:
+    with pytest.raises(ClientEmailRequiredError) as caught:
+        await world.create_lead.execute(
+            lead_input(carpentry, client_email=email), source=LeadSource.ORGANIC
+        )
+    assert caught.value.code == "CLIENT_EMAIL_REQUIRED"
+
+
+async def test_missing_email_does_not_consume_the_sms_code(
+    world: World, carpentry: Category
+) -> None:
+    # El codigo se confirma lo ultimo: un email que falta no puede gastar el SMS.
+    world.phone_verifier.pending["611223344"] = "123456"
+    world.create_lead.phone_verifier = world.phone_verifier
+    with pytest.raises(ClientEmailRequiredError):
+        await world.create_lead.execute(
+            lead_input(carpentry, client_email=None, phone_verification_code="123456"),
+            source=LeadSource.ORGANIC,
+        )
+    assert world.phone_verifier.pending == {"611223344": "123456"}
 
 
 def with_services(world: World, *slugs: str, slug: str = "reformas") -> Category:

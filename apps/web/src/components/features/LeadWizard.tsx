@@ -362,7 +362,7 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
               autoComplete="tel"
             />
             <TextField
-              label={`${t("emailLabel")} (${tCommon("optional")})`}
+              label={t("emailLabel")}
               hint={t("emailHint")}
               value={form.values.clientEmail}
               onChange={(event) =>
@@ -371,6 +371,7 @@ export function LeadWizard({ categories }: { categories: CatalogCategory[] }) {
               error={error("clientEmail")}
               fieldKey="clientEmail"
               onBlur={() => form.checkField("clientEmail")}
+              required
               type="email"
               autoComplete="email"
             />

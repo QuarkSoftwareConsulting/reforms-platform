@@ -122,6 +122,19 @@ export interface LeadPublic {
   price_breakdown: VatBreakdown;
 }
 
+export interface GuestLeadList {
+  items: {
+    id: string;
+    category_name: string;
+    service_names: string[];
+    city: string;
+    price: Money;
+  }[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface LeadList {
   items: LeadPublic[];
   total: number;
@@ -263,6 +276,8 @@ export interface Professional {
   work_photos: Media[];
   documents: ProfessionalDocument[];
   verification: Verification;
+  /** Resumen diario de solicitudes nuevas por email. */
+  daily_digest_enabled: boolean;
 }
 
 export interface Me {
@@ -469,4 +484,26 @@ export interface MetricsTimeseries {
   end: string;
   timezone: string;
   points: DailyMetrics[];
+}
+
+/** Token personal de un admin para conectar un asistente IA al servidor MCP. */
+export interface AccessToken {
+  id: string;
+  name: string;
+  /** Primeros caracteres del secreto ("rh_pat_ab12"): para reconocerlo, no para usarlo. */
+  prefix: string;
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface AccessTokenList {
+  items: AccessToken[];
+}
+
+/** Respuesta de crear un token: el secreto solo viaja aqui, una vez. */
+export interface CreatedAccessToken {
+  token: AccessToken;
+  secret: string;
 }
