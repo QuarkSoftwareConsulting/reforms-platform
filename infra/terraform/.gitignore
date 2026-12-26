@@ -1,0 +1,19 @@
+# Providers descargados (como node_modules)
+.terraform/
+
+# Estado y planes: contienen la contrasena de la BD y el CRON_TOKEN. El estado vive en
+# el bucket privado de GCS, nunca en el repo.
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Valores de cada entorno: no se suben (pueden llevar IPs autorizadas, IDs de cuentas...).
+# Se versiona el .example de cada uno.
+terraform.tfvars
+*.auto.tfvars
+secrets.tfvars
+
+# Nombre del bucket de estado de cada entorno (lo genera scripts/bootstrap-state.sh)
+backend.hcl
