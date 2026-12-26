@@ -88,7 +88,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
             <div className="mt-6 flex flex-wrap gap-4">
               <Link
-                href={projectsHref}
+                href={path(locale, "availableJobs")}
                 className="inline-flex min-h-[50px] items-center rounded-tag bg-brand px-8 text-[16px] font-semibold text-surface transition-colors hover:bg-brand-hover"
               >
                 {t("heroProCta")}

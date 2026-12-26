@@ -141,6 +141,23 @@ class LeadListOut(ApiModel):
     offset: int
 
 
+class GuestLeadOut(ApiModel):
+    """Resumen abierto: solo datos estructurados, sin texto libre ni fotos."""
+
+    id: UUID
+    category_name: str
+    service_names: list[str]
+    city: str
+    price: MoneyOut
+
+
+class GuestLeadListOut(ApiModel):
+    items: list[GuestLeadOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class ClientContactOut(ApiModel):
     """Datos personales del cliente. Solo se serializa tras una compra pagada."""
 

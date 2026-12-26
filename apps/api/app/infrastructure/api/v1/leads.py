@@ -22,6 +22,7 @@ from app.infrastructure.api.middlewares.request_context import client_ip, rate_l
 from app.infrastructure.api.schemas.leads import (
     CreateLeadIn,
     CreateLeadOut,
+    GuestLeadListOut,
     LeadDetailOut,
     LeadListOut,
     PhoneVerificationIn,
@@ -132,6 +133,21 @@ async def list_leads(
     return await asyncio.to_thread(
         serializers.lead_list_out, result, storage=container.infra.storage, locale=locale
     )
+
+
+@router.get(
+    "/leads/available",
+    response_model=GuestLeadListOut,
+    summary="Ver trabajos disponibles sin iniciar sesion",
+)
+async def browse_available_leads(
+    container: ContainerDep,
+    locale: LocaleDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 12,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> GuestLeadListOut:
+    result = await container.list_leads.browse_available(limit=limit, offset=offset)
+    return serializers.guest_lead_list_out(result, locale=locale)
 
 
 @router.get(

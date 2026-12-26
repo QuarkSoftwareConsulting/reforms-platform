@@ -78,6 +78,26 @@ class ListLeads:
             offset=max(offset, 0),
         )
 
+        return await self._page(filters, categories, professional_id)
+
+    async def browse_available(self, *, limit: int, offset: int) -> LeadListResult:
+        categories = {c.id: c for c in await self.categories.list_active()}
+        if not categories:
+            return LeadListResult(items=[], total=0, limit=limit, offset=offset)
+        filters = LeadSearchFilters(
+            category_ids=set(categories),
+            open_only=True,
+            limit=min(limit, MAX_PAGE_SIZE),
+            offset=max(offset, 0),
+        )
+        return await self._page(filters, categories)
+
+    async def _page(
+        self,
+        filters: LeadSearchFilters,
+        categories: dict[UUID, Category],
+        professional_id: UUID | None = None,
+    ) -> LeadListResult:
         rows = await self.leads.search(filters, requester_professional_id=professional_id)
         total = await self.leads.count(filters)
 

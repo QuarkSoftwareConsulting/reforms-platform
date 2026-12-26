@@ -297,6 +297,28 @@ class TestAuthorization:
         assert response.json()["role"] == "admin"
 
 
+async def test_guest_can_browse_available_jobs_without_customer_data(
+    api: AsyncClient, carpentry_category: Category
+) -> None:
+    job = await publish_lead(api, carpentry_category)
+    await publish_lead(api, carpentry_category)
+    disabled = await publish_lead(api, carpentry_category)
+    response = await api.post(f"/admin/leads/{disabled['id']}/disable", headers=ADMIN_HEADERS)
+    assert response.status_code == 200
+
+    first = await api.get("/leads/available", params={"limit": 1})
+    second = await api.get("/leads/available", params={"limit": 1, "offset": 1})
+    assert first.status_code == second.status_code == 200
+    assert first.json()["total"] == second.json()["total"] == 2
+    items = first.json()["items"] + second.json()["items"]
+    assert len({item["id"] for item in items}) == 2
+    assert all(
+        set(item) == {"id", "category_name", "service_names", "city", "price"} for item in items
+    )
+    assert (await api.get(f"/leads/{job['id']}")).status_code == 401
+    assert (await api.post(f"/leads/{job['id']}/purchase")).status_code == 401
+
+
 class TestExplorerHidesPii:
     async def test_listing_never_exposes_client_contact(
         self, api: AsyncClient, carpentry_category: Category, pro_auth: dict[str, str]

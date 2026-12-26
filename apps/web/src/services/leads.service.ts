@@ -11,6 +11,7 @@ import { apiBaseUrl, request } from "@/services/api";
 import type {
   CatalogCategory,
   CreatedLead,
+  GuestLeadList,
   LeadDetail,
   LeadList,
   Locale,
@@ -71,6 +72,13 @@ export const leadsService = {
     return request<PresignedUpload>("/leads/photos/presign", {
       method: "POST",
       body: { filename, content_type: contentType, size_bytes: sizeBytes },
+      anonymous: true,
+    });
+  },
+
+  available(offset: number, locale: Locale): Promise<GuestLeadList> {
+    return request<GuestLeadList>(`/leads/available?offset=${offset}`, {
+      locale,
       anonymous: true,
     });
   },

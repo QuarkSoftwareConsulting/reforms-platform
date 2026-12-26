@@ -194,7 +194,11 @@ class SqlAlchemyLeadRepository(LeadRepositoryPort):
             self._base_query(filters)
             .options(*_LEAD_RELATIONS)
             # Los cerrados se ven, pero despues de los que aun se pueden comprar.
-            .order_by((LeadRow.status == LeadStatus.EXHAUSTED).asc(), LeadRow.created_at.desc())
+            .order_by(
+                (LeadRow.status == LeadStatus.EXHAUSTED).asc(),
+                LeadRow.created_at.desc(),
+                LeadRow.id.desc(),
+            )
             .limit(filters.limit)
             .offset(filters.offset)
         )

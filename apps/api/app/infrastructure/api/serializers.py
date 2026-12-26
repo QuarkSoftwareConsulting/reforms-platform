@@ -81,6 +81,8 @@ from app.infrastructure.api.schemas.leads import (
     CategoryOut,
     ClientContactOut,
     CreateLeadOut,
+    GuestLeadListOut,
+    GuestLeadOut,
     LeadDetailOut,
     LeadListOut,
     LeadPublicOut,
@@ -255,6 +257,28 @@ def lead_list_item_out(
         distance_km=item.distance_km,
         already_purchased=item.already_purchased,
         urls=urls,
+    )
+
+
+def guest_lead_list_out(result: LeadListResult, *, locale: str) -> GuestLeadListOut:
+    return GuestLeadListOut(
+        items=[
+            GuestLeadOut(
+                id=item.lead.id,
+                category_name=category_out(item.category, locale).name,
+                service_names=[
+                    service_out(service, locale).name
+                    for service in item.category.services
+                    if service.id in item.lead.service_ids
+                ],
+                city=item.lead.city,
+                price=money_out(item.price),
+            )
+            for item in result.items
+        ],
+        total=result.total,
+        limit=result.limit,
+        offset=result.offset,
     )
 
 
